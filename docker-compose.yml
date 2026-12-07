@@ -1,0 +1,47 @@
+services:
+  identity-service:
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - .:/app
+      - identity_data:/data
+    environment:
+      HRM_DATA_DIR: /data
+      HRM_ENV: prototype
+    command: sh -c "pip install --no-cache-dir -r requirements.txt && uvicorn services.identity.app:app --host 0.0.0.0 --port 8001"
+    ports:
+      - "8001:8001"
+
+  core-hr-service:
+    build:
+      context: .
+      dockerfile: services/core_hr/Dockerfile
+    volumes:
+      - core_hr_data:/data
+    environment:
+      HRM_DATA_DIR: /data
+      HRM_ENV: prototype
+    ports:
+      - "8002:8002"
+    depends_on:
+      - identity-service
+
+  api-gateway:
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      HRM_IDENTITY_URL: http://identity-service:8001
+      HRM_CORE_HR_URL: http://core-hr-service:8002
+    command: sh -c "pip install --no-cache-dir -r requirements.txt && uvicorn services.gateway.app:create_gateway_app --factory --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    depends_on:
+      - identity-service
+      - core-hr-service
+
+volumes:
+  identity_data:
+  core_hr_data:
+

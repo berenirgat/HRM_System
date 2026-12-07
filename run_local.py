@@ -1,0 +1,25 @@
+"""Single-command local prototype launcher for NexusHRM (Module 1 + Platform Services)."""
+
+from __future__ import annotations
+
+import uvicorn
+
+from platform_shared.event_bus import get_event_bus
+from services.core_hr.app import create_core_hr_app
+from services.gateway.app import create_gateway_app
+from services.identity.app import create_identity_app
+
+
+def build_prototype_app():
+    bus = get_event_bus()
+    identity_app = create_identity_app()
+    core_hr_app = create_core_hr_app(event_bus=bus)
+    return create_gateway_app(identity_app=identity_app, core_hr_app=core_hr_app)
+
+
+app = build_prototype_app()
+
+
+if __name__ == "__main__":
+    uvicorn.run("run_local:app", host="127.0.0.1", port=8000, reload=False)
+

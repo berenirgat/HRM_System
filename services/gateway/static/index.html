@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusHRM — Core HR &amp; Workforce Administration</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <div id="login-screen" class="login-wrapper">
+    <div class="login-card">
+      <div class="brand-lockup">
+        <svg class="brand-logo" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="NexusHRM Logo">
+          <rect width="48" height="48" rx="12" fill="#0F172A"/>
+          <path d="M13 34V14L24 25L35 14V34" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="24" cy="13" r="3.5" fill="#22C55E"/>
+        </svg>
+        <div>
+          <h1>NexusHRM</h1>
+          <p class="subtitle">Enterprise Human Resources Platform &bull; Module 1</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="form-stack">
+        <label>
+          <span>Username</span>
+          <input id="login-username" type="text" placeholder="e.g. hr.admin" required />
+        </label>
+        <label>
+          <span>Password</span>
+          <input id="login-password" type="password" placeholder="Enter password" required />
+        </label>
+        <button type="submit" class="btn btn-primary">Sign In</button>
+      </form>
+
+      <div id="mfa-box" class="mfa-panel hidden">
+        <h3>Multi-Factor Authentication (SEC-04)</h3>
+        <p class="muted">Privileged accounts require a 6-digit TOTP code before access is granted.</p>
+        <div id="mfa-hint" class="hint-banner hidden"></div>
+        <form id="mfa-form" class="form-stack">
+          <label>
+            <span>6-Digit TOTP Code</span>
+            <input id="mfa-code" type="text" maxlength="6" placeholder="123456" required />
+          </label>
+          <button type="submit" class="btn btn-primary">Verify &amp; Continue</button>
+        </form>
+      </div>
+
+      <div id="login-error" class="alert alert-error hidden"></div>
+
+      <div class="demo-accounts">
+        <p class="demo-title">Prototype Role Accounts</p>
+        <div class="demo-grid">
+          <button type="button" class="btn-chip" data-user="hr.admin" data-pass="AdminPass123!">HR Admin (MFA)</button>
+          <button type="button" class="btn-chip" data-user="payroll.admin" data-pass="PayrollPass123!">Payroll Admin (MFA)</button>
+          <button type="button" class="btn-chip" data-user="manager.ali" data-pass="ManagerPass123!">Manager (Ali)</button>
+          <button type="button" class="btn-chip" data-user="emp.ayse" data-pass="EmployeePass123!">Employee (Ayse)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN PORTAL -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <svg class="brand-logo-sm" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="48" height="48" rx="12" fill="#0F172A"/>
+          <path d="M13 34V14L24 25L35 14V34" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="24" cy="13" r="3.5" fill="#22C55E"/>
+        </svg>
+        <div>
+          <strong>NexusHRM</strong>
+          <small>Core HR Module</small>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-tab="overview">Overview</button>
+        <button class="nav-item" data-tab="employees">1.2.1 Employees (HRIS)</button>
+        <button class="nav-item" data-tab="organization">1.2.2 Org &amp; Positions</button>
+        <button class="nav-item" data-tab="attendance">1.2.3 Time &amp; Leave</button>
+        <button class="nav-item" data-tab="payroll" id="nav-payroll">1.2.4 Payroll &amp; Benefits</button>
+        <button class="nav-item" data-tab="ess">1.2.5 Self-Service (ESS)</button>
+        <button class="nav-item" data-tab="ops" id="nav-ops">Security &amp; Event Bus</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-badge">
+          <div id="current-user-name" class="user-name">User</div>
+          <div id="current-user-role" class="role-pill">ROLE</div>
+        </div>
+        <button id="logout-btn" class="btn btn-outline btn-sm">Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <h2 id="page-title">Workforce Overview</h2>
+        <div class="topbar-actions">
+          <span class="status-dot"></span>
+          <span class="muted">Gateway &rarr; Identity &amp; Core HR Active</span>
+        </div>
+      </header>
+
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- TAB: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel">
+        <div class="kpi-grid" id="overview-kpis"></div>
+        <div class="two-col">
+          <div class="card">
+            <h3>Quick Attendance Action</h3>
+            <p class="muted">Record working hours or switch your flexible working arrangement.</p>
+            <div class="row-gap">
+              <select id="quick-work-mode">
+                <option value="HYBRID">Hybrid</option>
+                <option value="REMOTE">Remote</option>
+                <option value="ONSITE">Onsite</option>
+                <option value="FLEX_HOURS">Flexible Hours</option>
+              </select>
+              <button class="btn btn-primary" onclick="clockIn()">Clock In</button>
+              <button class="btn btn-outline" onclick="clockOut()">Clock Out (8.5h demo)</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Module 1 Architecture Summary</h3>
+            <ul class="clean-list">
+              <li><strong>API Gateway:</strong> Sliding-window rate limiting (SEC-08) &amp; early JWT validation</li>
+              <li><strong>Identity Service:</strong> PBKDF2-SHA256 + TOTP MFA for privileged roles (SEC-03/04)</li>
+              <li><strong>Core HR Service:</strong> Isolated DB (PRI-06), AES-256 PII fields (SEC-05/06), Async Payroll (PER-02/03)</li>
+              <li><strong>Event Bus &amp; Adapters:</strong> Table 2 events + Mock Bank, SGK &amp; Email adapters (MOD-04)</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: EMPLOYEES -->
+      <section id="tab-employees" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <h3>Employee Directory (HRIS)</h3>
+            <button id="btn-show-add-emp" class="btn btn-primary btn-sm" onclick="toggleEl('add-emp-form')">+ Onboard Employee</button>
+          </div>
+          <form id="add-emp-form" class="form-grid hidden" onsubmit="createEmployee(event)">
+            <input name="first_name" placeholder="First Name" required />
+            <input name="last_name" placeholder="Last Name" required />
+            <input name="email" type="email" placeholder="Work Email" required />
+            <input name="phone" placeholder="Phone (+90...)" />
+            <input name="national_id" placeholder="National ID (Encrypted at rest)" />
+            <input name="iban" placeholder="IBAN (Encrypted at rest)" />
+            <select name="department_id" id="emp-dept-select"></select>
+            <select name="position_id" id="emp-pos-select"></select>
+            <input name="hire_date" type="date" value="2026-12-01" required />
+            <input name="base_salary" type="number" placeholder="Monthly Base Salary (TRY)" value="75000" required />
+            <button type="submit" class="btn btn-primary">Create Employee Record</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Emp #</th><th>Name</th><th>Department</th><th>Position</th><th>Arrangement</th><th>Sensitive PII</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="employees-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="employee-detail-card" class="card hidden">
+          <div class="card-header">
+            <h3 id="detail-emp-title">Employee Detail</h3>
+            <div class="row-gap">
+              <button class="btn btn-outline btn-sm" onclick="exportDsar()">DSAR Export (PRI-05)</button>
+              <button class="btn btn-danger btn-sm" id="btn-anonymize" onclick="anonymizeSelected()">Anonymize (DSAR)</button>
+            </div>
+          </div>
+          <pre id="employee-detail-json" class="code-box"></pre>
+        </div>
+      </section>
+
+      <!-- TAB: ORGANIZATION -->
+      <section id="tab-organization" class="tab-panel hidden">
+        <div class="two-col">
+          <div class="card">
+            <h3>Organizational Hierarchy (Cached - PER-06)</h3>
+            <div id="org-tree-view"></div>
+          </div>
+          <div class="card">
+            <h3>Job Positions &amp; Headcount Limits</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Code</th><th>Title</th><th>Dept</th><th>Headcount</th></tr></thead>
+                <tbody id="positions-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ATTENDANCE & LEAVE -->
+      <section id="tab-attendance" class="tab-panel hidden">
+        <div class="two-col">
+          <div class="card">
+            <h3>Submit Leave Request</h3>
+            <form class="form-stack" onsubmit="submitLeave(event)">
+              <select id="leave-type">
+                <option value="ANNUAL">Annual Leave</option>
+                <option value="SICK">Sick Leave</option>
+                <option value="UNPAID">Unpaid Leave</option>
+              </select>
+              <div class="row-gap">
+                <input id="leave-start" type="date" value="2026-12-28" required />
+                <input id="leave-end" type="date" value="2026-12-29" required />
+                <input id="leave-days" type="number" step="0.5" value="2" required />
+              </div>
+              <input id="leave-reason" placeholder="Reason for leave" required />
+              <button type="submit" class="btn btn-primary">Submit Request (Emits Event)</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>Leave Requests</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="leave-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Attendance &amp; Overtime Records</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Employee</th><th>Date</th><th>Mode</th><th>Hours</th><th>Overtime</th><th>Status</th></tr></thead>
+              <tbody id="attendance-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: PAYROLL -->
+      <section id="tab-payroll" class="tab-panel hidden">
+        <div class="two-col">
+          <div class="card">
+            <h3>Run Monthly Payroll (Async Job - PER-02/03)</h3>
+            <form class="row-gap" onsubmit="triggerPayrollRun(event)">
+              <input id="payroll-period" value="2026-12" pattern="\d{4}-\d{2}" required />
+              <button type="submit" class="btn btn-primary">Execute Payroll Batch</button>
+            </form>
+            <div id="payroll-job-status" class="muted" style="margin-top:10px;"></div>
+          </div>
+          <div class="card">
+            <h3>Active Benefit Plans</h3>
+            <ul id="benefits-list" class="clean-list"></ul>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Payroll Runs &amp; Statutory Adapter Receipts</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Period</th><th>Status</th><th>Employees</th><th>Gross (TRY)</th><th>Net (TRY)</th><th>Bank / SGK Refs</th></tr></thead>
+              <tbody id="payroll-runs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ESS -->
+      <section id="tab-ess" class="tab-panel hidden">
+        <div class="two-col">
+          <div class="card">
+            <h3>My Self-Service Profile</h3>
+            <form class="form-stack" onsubmit="updateMyEss(event)">
+              <label><span>Phone</span><input id="ess-phone" /></label>
+              <label><span>Emergency Contact</span><input id="ess-emergency" /></label>
+              <label><span>Flexible Work Arrangement</span>
+                <select id="ess-arrangement">
+                  <option value="HYBRID">Hybrid</option>
+                  <option value="REMOTE">Remote</option>
+                  <option value="ONSITE">Onsite</option>
+                  <option value="FLEX_HOURS">Flexible Hours</option>
+                </select>
+              </label>
+              <button type="submit" class="btn btn-primary">Save My Profile</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>My Leave Balances &amp; Payslips</h3>
+            <div id="ess-balances"></div>
+            <h4 style="margin-top:16px;">My Payslips</h4>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Period</th><th>Gross</th><th>Tax</th><th>SGK</th><th>Net</th></tr></thead>
+                <tbody id="ess-payslips-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div id="ess-team-card" class="card hidden">
+          <h3>My Direct Reports (Manager View — Sensitive Salary/ID Masked per PRI-02)</h3>
+          <pre id="ess-team-json" class="code-box"></pre>
+        </div>
+      </section>
+
+      <!-- TAB: OPS / SECURITY -->
+      <section id="tab-ops" class="tab-panel hidden">
+        <div class="two-col">
+          <div class="card">
+            <h3>Append-Only Audit Log (SEC-07)</h3>
+            <div id="audit-chain-badge" class="hint-banner"></div>
+            <pre id="ops-audit-json" class="code-box"></pre>
+          </div>
+          <div class="card">
+            <h3>Event Bus History &amp; Adapters (Table 2 &amp; MOD-04)</h3>
+            <pre id="ops-events-json" class="code-box"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
+
