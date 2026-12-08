@@ -1,6 +1,6 @@
 # NexusHRM — Enterprise HRM System (CS411 Project #2)
 
-**NexusHRM** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). This repository implements **Module 1: Core HR & Workforce Administration** alongside the shared platform capabilities (API Gateway, Identity Management with TOTP MFA, Event Bus, Append-Only Audit Log, and External Adapters) and module boundaries for Modules 2–4.
+**NexusHRM** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). This repository implements **Module 1: Core HR & Workforce Administration** and **Module 2: Talent Acquisition & Development** alongside the shared platform capabilities (API Gateway, Identity Management with TOTP MFA, Event Bus, Append-Only Audit Log, and External Adapters) and module boundaries for Modules 3–4.
 
 ## Repository Structure
 
@@ -16,7 +16,12 @@ HRM_System/
 │   │   ├── domain/           # Isolated business logic for HRIS, Org, Attendance/Leave, Payroll, ESS (MOD-06)
 │   │   ├── persistence/      # SQLAlchemy models, isolated DB session factory, repositories (PRI-06)
 │   │   └── events/           # Table 2 event contracts, minimized publisher, idempotent subscribers (REL-09)
-│   ├── talent/               # Module 2 boundary placeholder
+│   ├── talent/               # MODULE 2: Talent Acquisition & Development Service (owns data/talent.db)
+│   │   ├── api/              # FastAPI routers (recruitment, onboarding, performance, learning, career) + independent JWT/RBAC (SEC-09)
+│   │   ├── domain/           # Business logic: ATS, onboarding/offboarding, performance & goals, L&D, career & succession (MOD-06)
+│   │   ├── persistence/      # SQLAlchemy models, isolated DB session factory, synthetic seed data (PRI-06)
+│   │   ├── events/           # CandidateHired + PerformanceEvaluationCompleted publishers (Table 2, PRI-07/08)
+│   │   └── integration/      # Core HR REST client for the Uses View ("Talent uses Core HR"), failures isolated (REL-08)
 │   ├── analytics/            # Module 3 boundary placeholder
 │   └── ai_workflow/          # Module 4 boundary placeholder
 ├── docs/                     # API and Event contract specifications (MOD-02)
@@ -54,6 +59,9 @@ All functional and quality-attribute verification tests are located in `tests/`:
 - `tests/test_security_privacy.py`: SEC-01..09 & PRI-01..08 verification
 - `tests/test_events_reliability.py`: Table 2 pub-sub events, REL-08 adapter fault isolation, REL-09 retries & duplicate-event detection
 - `tests/test_performance_cache.py`: PER-01 p95 < 300ms latency benchmark, PER-02/03 async payroll, PER-06 org caching
+- `tests/test_talent_functional.py`: Capabilities 2.2.1 through 2.2.5 (full hiring flow into Core HR, offboarding, appraisals, L&D, succession)
+- `tests/test_talent_security_privacy.py`: Talent SEC-01..09 & PRI-01..08 (RBAC, masked candidate PII, DSAR/erasure/retention, minimized events)
+- `tests/test_talent_events_reliability.py`: Talent Table 2 events, REL-08 Core HR outage isolation, REL-09 duplicate events, PER-01/02/03/06
 
 Run with:
 ```bash

@@ -9,7 +9,13 @@ Subscribers persist processed `event_id` values in `processed_events` for **REL-
 | `EmployeeCreated` | Core HR | Analytics | `employee_id`, `employee_number`, `department_id`, `position_id`, `work_arrangement`, `hire_date` |
 | `EmployeeUpdated` | Core HR | Analytics | `employee_id`, `department_id`, `position_id`, `employment_status`, `work_arrangement` |
 | `CandidateHired` | Talent | Core HR, AI & Workflow | `first_name`, `last_name`, `email`, `department_id`, `position_id`, `hire_date`, `base_salary` |
+| `PerformanceEvaluationCompleted` | Talent | Analytics | `evaluation_id`, `employee_id`, `cycle_id`, `overall_rating`, `completed_at` |
 | `LeaveRequestSubmitted` | Core HR | AI & Workflow | `leave_request_id`, `employee_id`, `leave_type`, `start_date`, `end_date`, `days_requested` |
 | `LeaveRequestApproved` | AI & Workflow | Core HR | `leave_request_id`, `approved_by` |
 | `PayrollProcessingCompleted` | Core HR | Analytics, Notification Adapter | `run_id`, `period`, `employee_count`, `total_gross`, `total_net`, `status` |
 
+
+## Talent Service notes (Module 2)
+- Talent is **publish-only** in Table 2: it subscribes to no events. Onboarding coordination is opened locally when a hiring decision is made.
+- `CandidateHired` is published only after the hiring decision is committed (OFFER stage, open headcount confirmed in Core HR). Core HR creates the employee, contract and leave balances; AI & Workflow coordinates onboarding workflows.
+- `PerformanceEvaluationCompleted` is published once per appraisal when a manager or HR completes it; `overall_rating` = 60% manager appraisal + 40% average 360-degree feedback. Free-text comments and individual feedback ratings are never included (PRI-07/08).

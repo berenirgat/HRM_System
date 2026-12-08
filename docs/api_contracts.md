@@ -49,3 +49,44 @@ All endpoints are served behind the **API Gateway** (`/api/*`) and also expose O
 - `POST /api/core-hr/ess/me/leave-requests` — Self-service leave submission.
 - `GET /api/core-hr/ess/team` — Manager direct-report view with sensitive PII excluded (`PRI-02/03`).
 
+
+## Talent Acquisition & Development Service — Module 2 (`/api/talent/*`)
+Every route verifies the JWT and role inside the Talent Service itself (`SEC-09`). Object-level access (self / direct report / HR) is resolved
+through the Core HR API (`/ess/team`), never through the Core HR database (`PRI-06`).
+
+### 2.2.1 Recruitment & Applicant Tracking (ATS)
+- `POST /api/talent/recruitment/requisitions` (HR) — open a requisition; the position is validated against Core HR (`/org/positions`).
+- `GET /api/talent/recruitment/requisitions` — open requisitions (internal job board for every employee, cached `PER-06`); `?include_closed=true` for HR.
+- `POST /api/talent/recruitment/candidates` (HR) — create a candidate (phone encrypted `SEC-05/06`, `processing_purpose` + `retention_until` recorded `PRI-01/04`).
+- `GET /api/talent/recruitment/candidates` (HR full view, Manager masked view `PRI-02/03`).
+- `GET /api/talent/recruitment/candidates/{id}/dsar-export`, `POST .../anonymize`, `POST /api/talent/recruitment/retention/purge` (HR) — `PRI-04/05`.
+- `POST|GET /api/talent/recruitment/requisitions/{id}/applications` — attach a candidate / list the pipeline ordered by match score.
+- `POST /api/talent/recruitment/requisitions/{id}/screen` (HR) — returns `202 Accepted`; batch CV screening runs asynchronously (`PER-02/03`). Poll `GET /api/talent/recruitment/jobs/{job_id}`.
+- `POST /api/talent/recruitment/applications/{id}/interviews`, `PATCH /api/talent/recruitment/interviews/{id}/feedback` (assigned interviewer or HR).
+- `POST /api/talent/recruitment/applications/{id}/offer` — requires a completed interview. `POST .../decision` (HR) — `HIRE` publishes `CandidateHired` and opens an onboarding case; `REJECT` closes the application. Both are audited (`SEC-07`).
+
+### 2.2.2 Onboarding & Offboarding
+- `GET /api/talent/onboarding/cases[?case_type=]`, `GET /api/talent/onboarding/cases/{id}` — departmental checklists (HR, IT, Finance, Facilities, Manager).
+- `POST /api/talent/onboarding/offboarding` (HR) — validates the employee through Core HR and opens the exit checklist.
+- `POST /api/talent/onboarding/tasks/{id}/complete` — case auto-completes (and is audited) when every task is done.
+
+### 2.2.3 Performance & Goal Management
+- `POST|GET /api/talent/performance/cycles`; `POST|GET /api/talent/performance/goals`; `PATCH /api/talent/performance/goals/{id}/progress` — KPIs and OKRs (self, direct report, or HR).
+- `POST /api/talent/performance/evaluations` (Manager of the employee / HR), `POST .../evaluations/{id}/complete` — publishes `PerformanceEvaluationCompleted`.
+- `POST /api/talent/performance/feedback` — 360-degree and continuous feedback (`SELF`, `PEER`, `DIRECT_REPORT`).
+- `GET /api/talent/performance/evaluations[?employee_id=]` — employees only see finalized appraisals about themselves.
+
+### 2.2.4 Learning & Development
+- `GET|POST /api/talent/learning/competencies`, `GET|POST /api/talent/learning/programs` (cached `PER-06`).
+- `POST /api/talent/learning/assessments` — competency level vs target (Manager of the employee / HR).
+- `GET /api/talent/learning/skill-gaps/{employee_id}`, `GET /api/talent/learning/recommendations/{employee_id}` — gap analysis and personalized program ranking.
+- `POST /api/talent/learning/enrollments`, `GET .../enrollments/{employee_id}`, `POST .../enrollments/{id}/complete` (a passing score of at least 70 raises the competency level and issues the certification), `GET .../certifications/{employee_id}`.
+
+### 2.2.5 Career & Succession Planning
+- `POST /api/talent/career/talent-profiles/potential`, `GET /api/talent/career/high-potentials` (HR) — high-potential = performance >= 4.0 and potential >= 4.
+- `GET|POST /api/talent/career/paths`, `GET /api/talent/career/paths/{id}/readiness/{employee_id}?target_step=` — career steps and readiness.
+- `POST|GET /api/talent/career/mobility`, `POST .../mobility/{id}/decision` (HR) — approval applies the new assignment through the Core HR API (headcount rules enforced there).
+- `POST|GET /api/talent/career/succession-plans`, `POST .../succession-plans/{id}/successors` (HR).
+
+### Platform
+- `GET /health`, `GET /ops/observability` (HR/System Admin; direct service port only).

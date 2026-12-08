@@ -18,12 +18,14 @@ from services.core_hr.app import create_core_hr_app
 from services.gateway.app import create_gateway_app
 from services.identity.app import create_identity_app
 from services.identity.repository import DEMO_HR_TOTP_SECRET, DEMO_PAYROLL_TOTP_SECRET
+from services.talent.app import create_talent_app
 
 
 @pytest.fixture()
 def env_bundle(tmp_path: Path) -> dict[str, Any]:
     identity_db = f"sqlite:///{(tmp_path / 'identity.db').as_posix()}"
     core_hr_db = f"sqlite:///{(tmp_path / 'core_hr.db').as_posix()}"
+    talent_db = f"sqlite:///{(tmp_path / 'talent.db').as_posix()}"
     audit = AuditLogger(str(tmp_path / "audit_log.jsonl"))
     bus = EventBus(max_retries=3, retry_delay_seconds=0.0)
     bank = MockBankPaymentAdapter()
@@ -39,9 +41,16 @@ def env_bundle(tmp_path: Path) -> dict[str, Any]:
         sgk_adapter=sgk,
         notification_adapter=notif,
     )
+    talent_app = create_talent_app(
+        db_url=talent_db,
+        event_bus=bus,
+        audit_logger=audit,
+        core_hr_app=core_hr_app,
+    )
     gateway_app = create_gateway_app(
         identity_app=identity_app,
         core_hr_app=core_hr_app,
+        talent_app=talent_app,
         rate_limit_requests=200,
         rate_limit_window_seconds=60,
     )
@@ -54,6 +63,7 @@ def env_bundle(tmp_path: Path) -> dict[str, Any]:
         "notif": notif,
         "identity_app": identity_app,
         "core_hr_app": core_hr_app,
+        "talent_app": talent_app,
         "gateway_app": gateway_app,
         "client": TestClient(gateway_app),
         "core_hr_client": TestClient(core_hr_app),
