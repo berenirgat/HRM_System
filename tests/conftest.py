@@ -14,6 +14,7 @@ from adapters.sgk_adapter import MockSgkReportingAdapter
 from platform_shared.audit import AuditLogger
 from platform_shared.event_bus import EventBus
 from platform_shared.security import generate_totp
+from services.analytics.app import create_analytics_app
 from services.core_hr.app import create_core_hr_app
 from services.gateway.app import create_gateway_app
 from services.identity.app import create_identity_app
@@ -26,6 +27,7 @@ def env_bundle(tmp_path: Path) -> dict[str, Any]:
     identity_db = f"sqlite:///{(tmp_path / 'identity.db').as_posix()}"
     core_hr_db = f"sqlite:///{(tmp_path / 'core_hr.db').as_posix()}"
     talent_db = f"sqlite:///{(tmp_path / 'talent.db').as_posix()}"
+    analytics_db = f"sqlite:///{(tmp_path / 'analytics.db').as_posix()}"
     audit = AuditLogger(str(tmp_path / "audit_log.jsonl"))
     bus = EventBus(max_retries=3, retry_delay_seconds=0.0)
     bank = MockBankPaymentAdapter()
@@ -47,10 +49,18 @@ def env_bundle(tmp_path: Path) -> dict[str, Any]:
         audit_logger=audit,
         core_hr_app=core_hr_app,
     )
+    analytics_app = create_analytics_app(
+        db_url=analytics_db,
+        event_bus=bus,
+        audit_logger=audit,
+        core_hr_app=core_hr_app,
+        talent_app=talent_app,
+    )
     gateway_app = create_gateway_app(
         identity_app=identity_app,
         core_hr_app=core_hr_app,
         talent_app=talent_app,
+        analytics_app=analytics_app,
         rate_limit_requests=200,
         rate_limit_window_seconds=60,
     )
@@ -64,6 +74,7 @@ def env_bundle(tmp_path: Path) -> dict[str, Any]:
         "identity_app": identity_app,
         "core_hr_app": core_hr_app,
         "talent_app": talent_app,
+        "analytics_app": analytics_app,
         "gateway_app": gateway_app,
         "client": TestClient(gateway_app),
         "core_hr_client": TestClient(core_hr_app),

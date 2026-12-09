@@ -41,6 +41,23 @@ services:
     depends_on:
       - core-hr-service
 
+  analytics-service:
+    build:
+      context: .
+      dockerfile: services/analytics/Dockerfile
+    volumes:
+      - analytics_data:/data
+    environment:
+      HRM_DATA_DIR: /data
+      HRM_ENV: prototype
+      HRM_CORE_HR_URL: http://core-hr-service:8002
+      HRM_TALENT_URL: http://talent-service:8003
+    ports:
+      - "8004:8004"
+    depends_on:
+      - core-hr-service
+      - talent-service
+
   api-gateway:
     image: python:3.11-slim
     working_dir: /app
@@ -50,6 +67,7 @@ services:
       HRM_IDENTITY_URL: http://identity-service:8001
       HRM_CORE_HR_URL: http://core-hr-service:8002
       HRM_TALENT_URL: http://talent-service:8003
+      HRM_ANALYTICS_URL: http://analytics-service:8004
     command: sh -c "pip install --no-cache-dir -r requirements.txt && uvicorn services.gateway.app:create_gateway_app --factory --host 0.0.0.0 --port 8000"
     ports:
       - "8000:8000"
@@ -57,9 +75,11 @@ services:
       - identity-service
       - core-hr-service
       - talent-service
+      - analytics-service
 
 volumes:
   identity_data:
   core_hr_data:
   talent_data:
+  analytics_data:
 

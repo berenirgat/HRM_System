@@ -19,3 +19,9 @@ Subscribers persist processed `event_id` values in `processed_events` for **REL-
 - Talent is **publish-only** in Table 2: it subscribes to no events. Onboarding coordination is opened locally when a hiring decision is made.
 - `CandidateHired` is published only after the hiring decision is committed (OFFER stage, open headcount confirmed in Core HR). Core HR creates the employee, contract and leave balances; AI & Workflow coordinates onboarding workflows.
 - `PerformanceEvaluationCompleted` is published once per appraisal when a manager or HR completes it; `overall_rating` = 60% manager appraisal + 40% average 360-degree feedback. Free-text comments and individual feedback ratings are never included (PRI-07/08).
+
+## Analytics Service notes (Module 3)
+- Analytics is **subscribe-only** in Table 2: `EmployeeCreated`, `EmployeeUpdated`, `PerformanceEvaluationCompleted`, `PayrollProcessingCompleted`.
+- Each consumed `event_id` is stored in `analytics.db/processed_events` (`REL-09`), and every processed event clears the dashboard cache.
+- `EmployeeUpdated.employment_status` of `RESIGNED` counts as a voluntary separation; `TERMINATED`/`DISMISSED` as involuntary; `RETIRED`/`INACTIVE`/`OFFBOARDED` as other. `ANONYMIZED` does not change the employment span.
+- `PayrollProcessingCompleted` has no employer contribution field, so Analytics estimates it at the statutory 15.5% and flags the figure as an estimate until the next sync reads the exact `total_sgk_employer` from Core HR.

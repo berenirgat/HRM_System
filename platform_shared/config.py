@@ -33,12 +33,18 @@ class Settings:
     talent_db_url: str = os.getenv(
         "HRM_TALENT_DB_URL", f"sqlite:///{(DATA_DIR / 'talent.db').as_posix()}"
     )
+    analytics_db_url: str = os.getenv(
+        "HRM_ANALYTICS_DB_URL", f"sqlite:///{(DATA_DIR / 'analytics.db').as_posix()}"
+    )
     audit_log_path: str = os.getenv(
         "HRM_AUDIT_LOG_PATH", str(DATA_DIR / "audit_log.jsonl")
     )
     identity_service_url: str = os.getenv("HRM_IDENTITY_URL", "http://127.0.0.1:8001")
     core_hr_service_url: str = os.getenv("HRM_CORE_HR_URL", "http://127.0.0.1:8002")
     talent_service_url: str = os.getenv("HRM_TALENT_URL", "http://127.0.0.1:8003")
+    analytics_service_url: str = os.getenv("HRM_ANALYTICS_URL", "http://127.0.0.1:8004")
+    # PRI: aggregated analytics never reveal a segment smaller than this many employees (k-anonymity threshold)
+    analytics_min_group_size: int = int(os.getenv("HRM_ANALYTICS_MIN_GROUP_SIZE", "5"))
     rate_limit_requests: int = int(os.getenv("HRM_RATE_LIMIT_REQUESTS", "120"))
     rate_limit_window_seconds: int = int(os.getenv("HRM_RATE_LIMIT_WINDOW_SECONDS", "60"))
     cache_ttl_seconds: int = int(os.getenv("HRM_CACHE_TTL_SECONDS", "30"))
