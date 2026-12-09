@@ -144,3 +144,21 @@ gender, nationality or other protected attributes. The last two snapshots are he
 and gradient boosting are benchmarked on them (ROC AUC, average precision, Brier, recall and lift in the top 20%). Logistic regression is
 deployed because its weights explain every score. Risk levels: HIGH ≥ 2.5 × historical rate, MEDIUM ≥ 1.5 ×. A factor is shown as a reason
 only when its value points the risky way (e.g. pay below the median, a falling rating).
+
+### 3.2.4 Skills & Talent Intelligence
+- `GET /api/analytics/skills/overview?department_id=` (HR, System Admin, Manager) — assessment coverage, share meeting all role
+  requirements, average role fit; organisational skill gaps per competency (gap points, people below requirement, experts, open-role
+  demand, programmes that build it); expert coverage (experts against seats needing expert level); training priorities (programmes ranked
+  by gap points closed); internal bench per role (incumbents, open requisitions, ready-now and ready-soon counts); and, organisation-wide,
+  a department × competency heatmap. Managers get their own department without the heatmap. Groups under the k threshold: `suppressed`, counts only.
+- `GET /api/analytics/skills/roles` (HR, Manager) — roles with their competency requirements and open requisitions.
+- `GET /api/analytics/skills/roles/{role_id}/matches?department_id=&limit=20` (HR only) — internal candidates ranked by fit, with move type
+  (promotion / lateral), readiness, gaps and a development plan. Incumbents and step-down moves are excluded. Audited `SKILLS_ROLE_MATCH_VIEWED`.
+- `GET /api/analytics/skills/employees/{employee_id}` (HR; Manager for their own department) — skills against the current role,
+  development plan and the three best-fitting career options. Audited `SKILLS_PROFILE_VIEWED`.
+
+Rules (`services/analytics/domain/skills.py`): levels 1-5; gap = required − current (not assessed = 0); fit = requirement points met /
+requirement points, each requirement counted up to its level; READY_NOW = no gap, READY_SOON = at most 2 gap points and no requirement
+short by more than one level, otherwise DEVELOP; expert = level 4+. The development plan greedily picks the programmes that close the
+most gap points (shorter first on a tie), each gap once. The sync reads Talent's competencies, programmes, career-path steps (role
+requirements), open requisitions (positions) and each live employee's skill gaps.

@@ -71,3 +71,15 @@ class TalentSource(_RestSource):
 
     def applications(self, token: str, requisition_id: str) -> list[dict[str, Any]]:
         return self._get(f"/recruitment/requisitions/{requisition_id}/applications", token)
+
+    def competencies(self, token: str) -> list[dict[str, Any]]:
+        return self._get("/learning/competencies", token)
+
+    def programs(self, token: str) -> list[dict[str, Any]]:
+        return self._get("/learning/programs", token)
+
+    def career_paths(self, token: str) -> list[dict[str, Any]]:
+        return self._get("/career/paths", token)
+
+    def skill_gaps(self, token: str, employee_id: str) -> list[dict[str, Any]]:
+        return self._get(f"/learning/skill-gaps/{employee_id}", token)

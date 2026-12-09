@@ -28,8 +28,13 @@ from services.analytics.persistence.models import (
     SOURCE_CORE_HR,
     SOURCE_TALENT,
     AttendanceMonthly,
+    CompetencyDim,
     DepartmentDim,
+    LearningProgramDim,
+    OpenRoleFact,
     RecruitmentFact,
+    RoleProfile,
+    SkillLevel,
     SyncRun,
     WorkforceFact,
 )
@@ -184,4 +189,54 @@ class SyncService:
                 fact.filled_on = today  # Talent exposes no close date; the first sync that sees it closed records it
             fact.status = "OPEN" if req.get("status") == "OPEN" else "CLOSED"
             self.db.add(fact)
-        return {"requisitions": len(requisitions)}
+            role = self.db.get(OpenRoleFact, req["id"]) or OpenRoleFact(requisition_id=req["id"], source=SOURCE_TALENT)
+            role.position_id = req.get("position_id")
+            role.department_id = req.get("department_id")
+            role.title = req.get("title")
+            role.status = fact.status
+            self.db.add(role)
+        return {"requisitions": len(requisitions), **self._sync_skills(token)}
+
+    def _sync_skills(self, token: str) -> dict[str, Any]:
+        """3.2.4: competency catalogue, programmes, role requirements (career path steps) and live assessments.
+
+        Talent exposes assessments per employee as skill gaps (current below target), so live employees contribute
+        the competencies they are still developing; met requirements are not visible through that API.
+        """
+        competencies = self.talent.competencies(token)
+        for c in competencies:
+            self.db.merge(CompetencyDim(id=c["id"], name=c["name"], category=c.get("category") or "TECHNICAL", source=SOURCE_TALENT))
+        programs = self.talent.programs(token)
+        for p in programs:
+            self.db.merge(LearningProgramDim(
+                id=p["id"], title=p["title"], competency_ids_json=json.dumps(p.get("competency_ids") or []),
+                duration_hours=float(p.get("duration_hours") or 8.0), source=SOURCE_TALENT,
+            ))
+        steps = 0
+        for path in self.talent.career_paths(token):
+            for step in path.get("steps", []):
+                position_id = step.get("position_id")
+                if not position_id:
+                    continue
+                role = self.db.get(RoleProfile, position_id) or RoleProfile(position_id=position_id, department_default=False)
+                role.title = step.get("title") or role.title or position_id
+                role.grade = step.get("grade") or role.grade
+                role.required_json = json.dumps(step.get("required_competencies") or {})
+                role.source = SOURCE_TALENT
+                if role.department_id is None:
+                    incumbent = self.db.query(WorkforceFact).filter(WorkforceFact.position_id == position_id).first()
+                    role.department_id = incumbent.department_id if incumbent else None
+                self.db.add(role)
+                steps += 1
+        assessed = 0
+        live = self.db.query(WorkforceFact).filter(WorkforceFact.source == SOURCE_CORE_HR, WorkforceFact.termination_date.is_(None)).all()
+        for emp in live:
+            gaps = self.talent.skill_gaps(token, emp.employee_id)
+            self.db.query(SkillLevel).filter(SkillLevel.employee_id == emp.employee_id, SkillLevel.source == SOURCE_TALENT).delete()
+            for g in gaps:
+                self.db.add(SkillLevel(
+                    employee_id=emp.employee_id, competency_id=g["competency_id"], current_level=int(g["current_level"]),
+                    target_level=int(g["target_level"]), assessed_on=date.today().isoformat(), source=SOURCE_TALENT,
+                ))
+            assessed += 1 if gaps else 0
+        return {"competencies": len(competencies), "programs": len(programs), "role_requirements": steps, "employees_with_skill_gaps": assessed}

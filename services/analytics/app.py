@@ -18,12 +18,14 @@ from services.analytics.api.attrition import router as attrition_router
 from services.analytics.api.dashboard import router as dashboard_router
 from services.analytics.api.dependencies import require_roles
 from services.analytics.api.planning import router as planning_router
+from services.analytics.api.skills import router as skills_router
 from services.analytics.domain.errors import DomainError
 from services.analytics.events.contracts import SUBSCRIBED_EVENTS
 from services.analytics.events.subscribers import AnalyticsEventSubscribers
 from services.analytics.integration.source_clients import CoreHrSource, HttpClient, TalentSource
 from services.analytics.persistence.baseline import seed_analytics_data
 from services.analytics.persistence.database import create_analytics_session_factory
+from services.analytics.persistence.skills_baseline import seed_skills_data
 
 
 def _http_for(app: FastAPI | None, http: HttpClient | None, url: str) -> HttpClient:
@@ -56,19 +58,20 @@ def create_analytics_app(
     session_factory = create_analytics_session_factory(db_url)
     if seed_baseline:
         seed_analytics_data(session_factory, today=baseline_as_of)
+        seed_skills_data(session_factory, today=baseline_as_of)
 
     bus = event_bus or get_event_bus()
     cache = TTLCache(default_ttl_seconds=settings.cache_ttl_seconds)
 
     def invalidate_cache() -> None:
-        cache.invalidate_prefix("analytics:")  # dashboard and forecast results
+        cache.invalidate_prefix("analytics:")  # dashboard, forecast, attrition and skills results
 
     AnalyticsEventSubscribers(session_factory, on_change=invalidate_cache).register(bus)
 
     app = FastAPI(
         title="NexusHRM People Analytics & Workforce Intelligence Service (Module 3)",
         version="1.0.0",
-        description="HR analytics dashboard and workforce forecasting built on a pseudonymous analytics store fed by Table 2 events and REST syncs.",
+        description="HR analytics dashboard, workforce forecasting, attrition prediction and skills intelligence built on a pseudonymous analytics store fed by Table 2 events and REST syncs.",
     )
     app.state.session_factory = session_factory
     app.state.event_bus = bus
@@ -101,6 +104,7 @@ def create_analytics_app(
     app.include_router(dashboard_router)
     app.include_router(planning_router)
     app.include_router(attrition_router)
+    app.include_router(skills_router)
     return app
 
 

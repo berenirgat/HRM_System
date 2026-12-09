@@ -186,3 +186,70 @@ class AttritionModelRecord(AnalyticsBase):
     coefficients_json = Column(Text, nullable=False)
     model_blob = Column(LargeBinary, nullable=False)
     is_active = Column(Boolean, nullable=False, default=True)
+
+
+# --------------------------------------------------------------------------- 3.2.4 Skills & Talent Intelligence
+class CompetencyDim(AnalyticsBase):
+    """Competency catalogue, mirrored from Talent (same IDs) plus baseline-only skills."""
+
+    __tablename__ = "competency_dim"
+
+    id = Column(String(36), primary_key=True)
+    name = Column(String(120), nullable=False)
+    category = Column(String(40), nullable=False, default="TECHNICAL")
+    source = Column(String(24), nullable=False)
+
+
+class RoleProfile(AnalyticsBase):
+    """What a position requires: competency id -> minimum level (1-5)."""
+
+    __tablename__ = "role_profiles"
+
+    position_id = Column(String(64), primary_key=True)
+    title = Column(String(120), nullable=False)
+    department_id = Column(String(36), nullable=True)
+    grade = Column(String(16), nullable=True)
+    required_json = Column(Text, nullable=False, default="{}")
+    # Employees with no position in their department are measured against the department's default role.
+    department_default = Column(Boolean, nullable=False, default=False)
+    source = Column(String(24), nullable=False)
+
+
+class SkillLevel(AnalyticsBase):
+    """One assessed competency of one employee (pseudonymous ID only)."""
+
+    __tablename__ = "skill_levels"
+    __table_args__ = (UniqueConstraint("employee_id", "competency_id", name="uq_skill_employee_competency"),)
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    employee_id = Column(String(64), nullable=False, index=True)
+    competency_id = Column(String(36), nullable=False)
+    current_level = Column(Integer, nullable=False)
+    target_level = Column(Integer, nullable=True)
+    assessed_on = Column(String(10), nullable=True)
+    source = Column(String(24), nullable=False)
+
+
+class LearningProgramDim(AnalyticsBase):
+    """Development programmes and the competencies they build (from Talent 2.2.4)."""
+
+    __tablename__ = "learning_program_dim"
+
+    id = Column(String(36), primary_key=True)
+    title = Column(String(160), nullable=False)
+    competency_ids_json = Column(Text, nullable=False, default="[]")
+    duration_hours = Column(Float, nullable=False, default=8.0)
+    source = Column(String(24), nullable=False)
+
+
+class OpenRoleFact(AnalyticsBase):
+    """An open requisition and the position it hires for: demand that internal candidates could fill."""
+
+    __tablename__ = "open_roles"
+
+    requisition_id = Column(String(64), primary_key=True)
+    position_id = Column(String(64), nullable=True)
+    department_id = Column(String(36), nullable=True)
+    title = Column(String(160), nullable=True)
+    status = Column(String(16), nullable=False, default="OPEN")
+    source = Column(String(24), nullable=False)

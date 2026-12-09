@@ -6,7 +6,7 @@
   const FILTER_ROLES = ["HR_ADMIN", "SYSTEM_ADMIN", "PAYROLL_ADMIN"];
   let renderSeq = 0;
   const state = { section: "dashboard", months: 12, department: "", departments: null, horizon: 12, overrides: {} };
-  const SECTIONS = [["dashboard", "3.2.1 HR Analytics Dashboard"], ["planning", "3.2.2 Workforce Planning"], ["attrition", "3.2.3 Attrition Risk"]];
+  const SECTIONS = [["dashboard", "3.2.1 HR Analytics Dashboard"], ["planning", "3.2.2 Workforce Planning"], ["attrition", "3.2.3 Attrition Risk"], ["skills", "3.2.4 Skills & Talent"]];
   const ATTRITION_ROLES = [...HR_ROLES, "MANAGER"];
   Object.assign(state, { riskLevel: "", riskDept: "", names: null });
   const ASSUMPTIONS = [
@@ -111,6 +111,9 @@
       if (state.section === "attrition") {
         if (!ATTRITION_ROLES.includes(role())) throw new Error("Attrition analytics are available to HR and managers.");
         html = tabs + await attritionView();
+      } else if (state.section === "skills") {
+        if (!ATTRITION_ROLES.includes(role())) throw new Error("Skills analytics are available to HR and managers.");
+        html = tabs + await skillsView();
       } else if (state.section === "planning") {
         const body = { horizon_months: state.horizon, ...state.overrides };
         if (state.department) body.department_id = state.department;
@@ -401,6 +404,104 @@
     return html;
   }
 
+  // ------------------------------------------------------------------ 3.2.4 skills & talent intelligence
+  const READINESS = {
+    READY_NOW: ["risk-ready", "✓", "Ready now"],
+    READY_SOON: ["risk-medium", "●", "Ready soon"],
+    DEVELOP: ["risk-low", "▽", "Develop"],
+  };
+  const readyBadge = (r) => `<span class="risk-badge ${READINESS[r][0]}">${READINESS[r][1]} ${READINESS[r][2]}</span>`;
+  const MOVE = { PROMOTION: "promotion", LATERAL: "lateral move", MOVE: "move" };
+  const HEAT = ["#eef5fe", "#cfe2fa", "#9fc4f3", "#5f9ee8", "#1d63b3"]; // shortfall: light = few below the bar, dark = many
+  const heatCell = (cell) => {
+    if (!cell || cell.share_meeting_pct === null) return `<td class="heat-cell heat-na" title="Not required by any role here">–</td>`;
+    const short = 100 - cell.share_meeting_pct;
+    const i = Math.min(4, Math.floor(short / 15));
+    return `<td class="heat-cell" style="background:${HEAT[i]};${i === 4 ? "color:#fff" : ""}" title="${num(cell.share_meeting_pct)}% of ${cell.required_by} people meet the requirement">${num(cell.share_meeting_pct)}%</td>`;
+  };
+  const inBar = (value, max, label) => `<div class="in-bar"><span class="in-bar-track"><span class="in-bar-fill" style="width:${max ? (value / max) * 100 : 0}%"></span></span><span class="in-bar-label">${label}</span></div>`;
+  const gapList = (gaps) => gaps.length ? `<ul class="clean-list">${gaps.map((g) => `<li>${esc(g.competency)}: <span class="nowrap">${g.current_level ?? "not assessed"} → ${g.required_level}</span></li>`).join("")}</ul>` : '<span class="muted">None</span>';
+  const planList = (plan) => plan.length ? `<ul class="clean-list">${plan.map((p) => `<li>${esc(p.title)} <span class="muted">(${num(p.duration_hours)} h)</span></li>`).join("")}</ul>` : '<span class="muted">–</span>';
+
+  async function skillsView() {
+    const hr = HR_ROLES.includes(role());
+    const q = new URLSearchParams(); if (state.skillDept) q.set("department_id", state.skillDept);
+    const o = await apiFetch(`${A}/skills/overview?${q}`);
+    let html = `<div class="card"><div class="card-header"><div><h3>3.2.4 Skills &amp; Talent Intelligence</h3>
+      <p class="muted chart-sub">${esc(o.scope.level === "ORGANIZATION" ? "Whole organisation" : o.scope.department_name)} · competency levels 1-5 against each role's requirements · ${num(o.employees)} active employees</p></div>
+      ${hr ? `<select data-an-filter="skillDept"><option value="">All departments</option>${(state.departments || []).map((x) => `<option value="${esc(x.id)}" ${x.id === state.skillDept ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : ""}</div></div>`;
+    if (o.suppressed) return html + `<div class="card"><p class="muted">This group has ${o.employees} people, below the privacy threshold of ${o.privacy.min_group_size}, so no skill figures are shown.</p></div>`;
+
+    const c = o.coverage;
+    const top = o.skill_gaps.find((g) => g.gap_points > 0);
+    const shortages = o.expert_coverage.filter((e) => e.shortage);
+    html += `<div class="kpi-grid">${[
+      tile("Skills assessed", pct(c.assessed_pct, 0), `${num(c.assessed)} of ${num(o.employees)} employees`),
+      tile("Meet all role requirements", pct(c.meeting_all_requirements_pct, 0), `of ${num(c.measured_against_role)} measured against their role`),
+      tile("Average role fit", pct(c.avg_role_fit_pct, 0), "requirement points met"),
+      tile("Biggest gap", top ? esc(top.competency) : "None", top ? `${num(top.below_requirement)} people below the bar` : "every requirement met"),
+      tile("Expert shortages", num(shortages.length), shortages.length ? esc(shortages.map((e) => e.competency).join(", ")) : "enough experts everywhere"),
+    ].join("")}</div>`;
+
+    const maxPts = Math.max(...o.skill_gaps.map((g) => g.gap_points), 1);
+    html += `<div class="card"><h3>Organisational skill gaps</h3><p class="muted chart-sub">Gap points = levels missing against role requirements, summed over everyone whose role needs the skill. Open-role demand counts open requisitions that need it.</p>
+      <div class="table-wrap"><table><thead><tr><th>Competency</th><th style="min-width:200px">Gap points</th><th>Below requirement</th><th>Meeting requirement</th><th>Experts (level 4+)</th><th>Open-role demand</th><th>Programmes that build it</th></tr></thead><tbody>${
+        o.skill_gaps.map((g) => `<tr><td><strong>${esc(g.competency)}</strong><br><span class="muted">${esc(g.category.toLowerCase())}</span></td><td>${inBar(g.gap_points, maxPts, num(g.gap_points))}</td>
+          <td>${num(g.below_requirement)} of ${num(g.required_by)}</td><td>${pct(g.share_meeting_pct, 0)}</td><td>${num(g.experts)}</td><td>${num(g.open_role_demand)}</td>
+          <td>${g.programs.length ? esc(g.programs.join(", ")) : '<span class="muted">none: hire or create one</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;
+
+    if (o.heatmap) {
+      html += `<div class="card"><h3>Where the gaps are</h3><p class="muted chart-sub">Share of the people whose role requires the skill who meet the requirement. Darker = more people below the bar; "–" = no role there requires it.</p>
+        <div class="chart-legend"><span class="legend-item">Meeting the requirement:</span>${["100–86%", "85–71%", "70–56%", "55–41%", "40% or less"].map((l, i) => `<span class="legend-item"><span class="heat-swatch" style="background:${HEAT[i]}"></span>${l}</span>`).join("")}</div>
+        <div class="table-wrap"><table class="heatmap"><thead><tr><th>Department</th>${o.heatmap.competencies.map((x) => `<th>${esc(x.competency)}</th>`).join("")}</tr></thead><tbody>${
+          o.heatmap.rows.map((r) => `<tr><td><strong>${esc(r.department_name)}</strong><br><span class="muted">${num(r.employees)} employees</span></td>${
+            r.suppressed ? `<td colspan="${o.heatmap.competencies.length}">${hidden}</td>` : o.heatmap.competencies.map((x) => heatCell(r.cells[x.competency_id])).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+    }
+
+    html += `<div class="two-col"><div class="card"><h3>Training priorities</h3><p class="muted chart-sub">Programmes ranked by the requirement gap points they would close here.</p>
+      <div class="table-wrap"><table><thead><tr><th>Programme</th><th>Builds</th><th>Employees</th><th>Gap points closed</th><th>Training hours</th></tr></thead><tbody>${
+        o.training_priorities.map((p) => `<tr><td><strong>${esc(p.title)}</strong></td><td>${esc(p.competencies.join(", "))}</td><td>${num(p.employees_benefiting)}</td><td>${num(p.gap_points_closed)}</td><td>${num(p.training_hours)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">No open requirement gaps.</td></tr>`
+      }</tbody></table></div></div>
+      <div class="card"><h3>Expert coverage</h3><p class="muted chart-sub">People at level 4+ against the seats whose role needs that level. Below 1.0 the organisation depends on too few experts.</p>
+      <div class="table-wrap"><table><thead><tr><th>Competency</th><th>Experts</th><th>Seats needing one</th><th>Coverage</th></tr></thead><tbody>${
+        o.expert_coverage.map((e) => `<tr><td><strong>${esc(e.competency)}</strong><br><span class="muted">${esc(e.roles.join(", "))}</span></td><td>${num(e.experts)}</td><td>${num(e.seats_needing_expert)}</td>
+          <td>${num(e.coverage_ratio, 2)} ${e.shortage ? '<span class="risk-badge risk-high">▲ Shortage</span>' : '<span class="risk-badge risk-ready">✓ Covered</span>'}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No role here needs expert level.</td></tr>`
+      }</tbody></table></div></div></div>`;
+
+    html += `<div class="card"><h3>Internal bench</h3><p class="muted chart-sub">For each role: people elsewhere in ${o.scope.level === "ORGANIZATION" ? "the organisation" : "the department"} who already meet its requirements, or are one programme away. Step-down moves are not counted.</p>
+      <div class="table-wrap"><table><thead><tr><th>Role</th><th>Grade</th><th>Incumbents</th><th>Open requisitions</th><th>${readyBadge("READY_NOW")}</th><th>${readyBadge("READY_SOON")}</th></tr></thead><tbody>${
+        o.internal_bench.map((b) => `<tr><td><strong>${esc(b.title)}</strong></td><td>${esc(b.grade || "–")}</td><td>${num(b.incumbents)}</td><td>${num(b.open_requisitions)}</td><td>${num(b.ready_now)}</td><td>${num(b.ready_soon)}</td></tr>`).join("")}</tbody></table></div></div>`;
+
+    if (!hr) return html + `<div class="card"><p class="muted">Individual matches are visible to HR. You can open the skills profile of someone in your team through the API (<code>/api/analytics/skills/employees/{id}</code>).</p></div>`;
+
+    const roles = await apiFetch(`${A}/skills/roles`);
+    if (!state.skillRole || !roles.some((r) => r.role_id === state.skillRole)) state.skillRole = roles[0]?.role_id;
+    const [m, names] = await Promise.all([apiFetch(`${A}/skills/roles/${encodeURIComponent(state.skillRole)}/matches?limit=15`), employeeNames()]);
+    html += `<div class="card"><div class="card-header"><div><h3>Internal candidates for a role</h3><p class="muted chart-sub">Fit = requirement points met. ${num(m.summary.READY_NOW)} ready now, ${num(m.summary.READY_SOON)} ready soon of ${num(m.total_candidates)} candidates. Each view is recorded in the audit log.</p></div>
+      <select data-an-filter="skillRole">${roles.map((r) => `<option value="${esc(r.role_id)}" ${r.role_id === state.skillRole ? "selected" : ""}>${esc(r.title)}${r.open_requisitions ? ` (${r.open_requisitions} open)` : ""}</option>`).join("")}</select></div>
+      <p class="muted">Requires: ${m.role.requirements.map((r) => `${esc(r.competency)} ${r.level}`).join(" · ")}</p>
+      <div class="table-wrap"><table><thead><tr><th>Employee</th><th>Now</th><th style="min-width:150px">Fit</th><th>Readiness</th><th>Gaps</th><th>Development plan</th><th></th></tr></thead><tbody>${
+        m.candidates.map((x) => `<tr><td><strong>${esc(names[x.employee_id] || x.employee_id)}</strong><br><span class="muted">${esc(x.department_name)}</span></td>
+          <td>${esc(x.current_role || "–")}<br><span class="muted">${esc(MOVE[x.move] || "")}</span></td><td>${inBar(x.fit_pct, 100, pct(x.fit_pct, 0))}</td><td>${readyBadge(x.readiness)}</td>
+          <td>${gapList(x.gaps)}</td><td>${planList(x.development_plan)}</td><td><button class="btn btn-outline btn-sm" data-an="skill-profile" data-key="${esc(x.employee_id)}">Profile</button></td></tr>`).join("") || `<tr><td colspan="7" class="muted">No assessed candidates outside this role.</td></tr>`
+      }</tbody></table></div></div>`;
+
+    if (state.skillEmployee) {
+      try {
+        const p = await apiFetch(`${A}/skills/employees/${encodeURIComponent(state.skillEmployee)}`);
+        html += `<div class="card" id="skill-profile"><div class="card-header"><div><h3>${esc(names[p.employee_id] || p.employee_id)}: skills profile</h3>
+          <p class="muted chart-sub">${esc(p.role.title || "No role profile")} · ${esc(p.department_name)} · fit with current role ${pct(p.role_fit.fit_pct, 0)} ${readyBadge(p.role_fit.readiness)}</p></div>
+          <button class="btn btn-outline btn-sm" data-an="skill-profile" data-key="">Close</button></div>
+          <div class="two-col"><div><div class="table-wrap"><table><thead><tr><th>Competency</th><th>Level</th><th>Role requires</th></tr></thead><tbody>${
+            p.skills.map((s) => `<tr><td>${esc(s.competency)}</td><td>${s.level ? `${"●".repeat(s.level)}<span class="muted">${"○".repeat(5 - s.level)}</span> ${s.level}` : '<span class="muted">not assessed</span>'}</td><td>${s.required_level ?? "–"}${s.required_level && (s.level || 0) < s.required_level ? ' <span class="risk-badge risk-medium">▲ gap</span>' : ""}</td></tr>`).join("")}</tbody></table></div>
+            <h4>Development plan for the current role</h4>${p.role_fit.gaps.length ? planList(p.development_plan) : '<p class="muted">Meets every requirement of the current role.</p>'}</div>
+          <div><h4>Career options</h4><div class="table-wrap"><table><thead><tr><th>Role</th><th>Fit</th><th>Readiness</th><th>Missing</th></tr></thead><tbody>${
+            p.career_options.map((r) => `<tr><td><strong>${esc(r.title)}</strong><br><span class="muted">${esc(MOVE[r.move] || "")}</span></td><td>${pct(r.fit_pct, 0)}</td><td>${readyBadge(r.readiness)}</td><td>${gapList(r.gaps)}</td></tr>`).join("")}</tbody></table></div></div></div></div>`;
+      } catch (err) { html += `<div class="card"><p class="alert-error">${esc(err.message)}</p></div>`; }
+    }
+    return html;
+  }
+
   // ------------------------------------------------------------------ interaction
   const tooltip = document.createElement("div");
   tooltip.className = "chart-tooltip hidden";
@@ -427,6 +528,8 @@
     if (f.dataset.anFilter === "horizon") state.horizon = Number(f.value);
     if (f.dataset.anFilter === "riskLevel") state.riskLevel = f.value;
     if (f.dataset.anFilter === "riskDept") state.riskDept = f.value;
+    if (f.dataset.anFilter === "skillDept") state.skillDept = f.value;
+    if (f.dataset.anFilter === "skillRole") { state.skillRole = f.value; state.skillEmployee = ""; }
     render();
   });
 
@@ -434,6 +537,12 @@
     const b = e.target.closest("[data-an]");
     if (!b || !document.getElementById("analytics-root")?.contains(b)) return;
     if (b.dataset.an === "section") { state.section = b.dataset.key; return render(); }
+    if (b.dataset.an === "skill-profile") {
+      state.skillEmployee = b.dataset.key;
+      await render();
+      if (state.skillEmployee) document.getElementById("skill-profile")?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
     if (b.dataset.an === "retrain") {
       b.disabled = true;
       try { const m = await apiFetch(`${A}/attrition/model/train`, { method: "POST" }); showToast(`Model retrained: out-of-time ROC AUC ${m.benchmark[m.deployed_algorithm].roc_auc}.`); }
