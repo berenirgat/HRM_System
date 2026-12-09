@@ -90,3 +90,24 @@ through the Core HR API (`/ess/team`), never through the Core HR database (`PRI-
 
 ### Platform
 - `GET /health`, `GET /ops/observability` (HR/System Admin; direct service port only).
+
+
+## People Analytics & Workforce Intelligence Service — Module 3 (`/api/analytics/*`)
+Every route verifies the JWT and role inside the Analytics Service itself (`SEC-09`). Analytics reads Core HR and Talent only through
+their REST APIs with the caller's token (`PRI-06`), and its own store `analytics.db` holds no names, contact details, national IDs or IBANs (`PRI-07/08`).
+
+### 3.2.1 HR Analytics Dashboard
+- `GET /api/analytics/dashboard?months=12&as_of=&department_id=` — headcount, turnover, absenteeism, recruitment, labour cost and
+  productivity, each with a value, a monthly trend and a per-department breakdown, plus plain-language insights. Cached per scope (`PER-06`).
+  - HR / System Admin: every indicator, organisation-wide or for one department.
+  - Payroll Admin: headcount and labour cost. Manager: own department only, no labour cost. Employee: `403`.
+  - Departments smaller than `HRM_ANALYTICS_MIN_GROUP_SIZE` (default 5) keep their headcount; their rates, costs and ratings are `null` and `suppressed` (`PRI-02/03`).
+- `GET /api/analytics/dashboard/{metric}` — one indicator (`headcount`, `turnover`, `absenteeism`, `recruitment`, `labor_costs`, `productivity`).
+- `GET /api/analytics/dashboard/departments` — departments known to the analytics store (filter options).
+- `POST /api/analytics/sync` (HR) — pulls Core HR (departments, employees, attendance, approved leave, payroll runs) and Talent
+  (requisitions and application funnels). Returns `COMPLETED`, `PARTIAL` (one source unavailable, `REL-08`) or `FAILED`; audited (`SEC-07`).
+
+Indicator definitions (`services/analytics/domain/kpis.py`): turnover = leavers / average month-end headcount, annualised;
+absenteeism = unplanned absence days / scheduled days (annual leave excluded); time to fill = opened → filled days; offer acceptance = hires / offers;
+labour cost = gross + employer contributions; utilisation = hours worked / (scheduled days × 8). Rates built on monthly totals
+(absenteeism, utilisation, labour cost) use closed months only, so a half-recorded running month never skews them.

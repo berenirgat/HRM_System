@@ -1,0 +1,153 @@
+"""Analytics store for Module 3 (a small star schema of facts keyed by department and period).
+
+Data minimization (PRI-07/08): only the attributes needed for workforce indicators are stored. There are no
+names, e-mails, phone numbers, national IDs or IBANs; employees are referenced by their opaque system ID only.
+Every fact carries a `source`:
+  - SYNTHETIC_BASELINE: generated history standing in for the enterprise's migrated legacy records (Table 3),
+    needed so trends, forecasts and the attrition model have enough data;
+  - CORE_HR / TALENT: live records received through Table 2 events or the REST sync.
+Indicators add the sources together, so a live record never replaces a baseline one.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text, UniqueConstraint
+
+from services.analytics.persistence.database import AnalyticsBase
+
+
+SOURCE_BASELINE = "SYNTHETIC_BASELINE"
+SOURCE_CORE_HR = "CORE_HR"
+SOURCE_TALENT = "TALENT"
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class DepartmentDim(AnalyticsBase):
+    __tablename__ = "department_dim"
+
+    id = Column(String(36), primary_key=True)
+    name = Column(String(120), nullable=False)
+    updated_at = Column(DateTime, nullable=False, default=_utcnow)
+
+
+class WorkforceFact(AnalyticsBase):
+    """One row per employee: employment span and the attributes indicators are segmented by."""
+
+    __tablename__ = "workforce_facts"
+
+    employee_id = Column(String(36), primary_key=True)
+    department_id = Column(String(36), nullable=True, index=True)
+    position_id = Column(String(36), nullable=True)
+    work_arrangement = Column(String(32), nullable=True)
+    employment_status = Column(String(32), nullable=False, default="ACTIVE")
+    hire_date = Column(String(10), nullable=False)
+    termination_date = Column(String(10), nullable=True)
+    termination_type = Column(String(16), nullable=True)  # VOLUNTARY / INVOLUNTARY / OTHER
+    monthly_salary = Column(Float, nullable=True)
+    source = Column(String(24), nullable=False, default=SOURCE_CORE_HR)
+    updated_at = Column(DateTime, nullable=False, default=_utcnow)
+
+
+class AttendanceMonthly(AnalyticsBase):
+    """Attendance aggregated per department and month (individual days are never copied here)."""
+
+    __tablename__ = "attendance_monthly"
+    __table_args__ = (UniqueConstraint("department_id", "period", "source", name="uq_attendance_dept_period_src"),)
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    department_id = Column(String(36), nullable=False, index=True)
+    period = Column(String(7), nullable=False, index=True)  # YYYY-MM
+    scheduled_days = Column(Float, nullable=False, default=0.0)
+    absence_days = Column(Float, nullable=False, default=0.0)  # unplanned absence (sick, unpaid, unexcused)
+    sick_days = Column(Float, nullable=False, default=0.0)
+    hours_worked = Column(Float, nullable=False, default=0.0)
+    overtime_hours = Column(Float, nullable=False, default=0.0)
+    source = Column(String(24), nullable=False)
+
+
+class PayrollPeriodFact(AnalyticsBase):
+    __tablename__ = "payroll_period_facts"
+    __table_args__ = (UniqueConstraint("period", "source", name="uq_payroll_period_src"),)
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    period = Column(String(7), nullable=False, index=True)
+    run_id = Column(String(36), nullable=True)
+    employee_count = Column(Integer, nullable=False, default=0)
+    total_gross = Column(Float, nullable=False, default=0.0)
+    total_net = Column(Float, nullable=False, default=0.0)
+    employer_contributions = Column(Float, nullable=False, default=0.0)
+    employer_contributions_estimated = Column(Boolean, nullable=False, default=False)
+    source = Column(String(24), nullable=False)
+    updated_at = Column(DateTime, nullable=False, default=_utcnow)
+
+
+class RecruitmentFact(AnalyticsBase):
+    """One row per job requisition with funnel counts (no candidate identities)."""
+
+    __tablename__ = "recruitment_facts"
+
+    requisition_id = Column(String(36), primary_key=True)
+    department_id = Column(String(36), nullable=True, index=True)
+    status = Column(String(16), nullable=False, default="OPEN")
+    opened_on = Column(String(10), nullable=False)
+    filled_on = Column(String(10), nullable=True)
+    headcount = Column(Integer, nullable=False, default=1)
+    applications = Column(Integer, nullable=False, default=0)
+    offers = Column(Integer, nullable=False, default=0)
+    hires = Column(Integer, nullable=False, default=0)
+    source = Column(String(24), nullable=False)
+    updated_at = Column(DateTime, nullable=False, default=_utcnow)
+
+
+class PerformanceFact(AnalyticsBase):
+    __tablename__ = "performance_facts"
+
+    evaluation_id = Column(String(36), primary_key=True)
+    employee_id = Column(String(36), nullable=False, index=True)
+    cycle_id = Column(String(36), nullable=True)
+    overall_rating = Column(Float, nullable=False)
+    completed_on = Column(String(10), nullable=False)
+    source = Column(String(24), nullable=False)
+
+
+class BusinessMetric(AnalyticsBase):
+    """Business output per month (revenue), the denominator of productivity indicators."""
+
+    __tablename__ = "business_metrics"
+
+    period = Column(String(7), primary_key=True)
+    revenue = Column(Float, nullable=False)
+    source = Column(String(24), nullable=False, default=SOURCE_BASELINE)
+
+
+class ProcessedEvent(AnalyticsBase):
+    """Idempotency ledger for consumed events (REL-09)."""
+
+    __tablename__ = "processed_events"
+
+    event_id = Column(String(64), primary_key=True)
+    event_type = Column(String(80), nullable=False)
+    processed_at = Column(DateTime, nullable=False, default=_utcnow)
+
+
+class SyncRun(AnalyticsBase):
+    """History of REST synchronisations with Core HR and Talent (data freshness, REL-08)."""
+
+    __tablename__ = "sync_runs"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    started_at = Column(DateTime, nullable=False, default=_utcnow)
+    finished_at = Column(DateTime, nullable=True)
+    status = Column(String(16), nullable=False, default="RUNNING")  # COMPLETED / PARTIAL / FAILED
+    triggered_by = Column(String(80), nullable=False)
+    details_json = Column(Text, nullable=True)
