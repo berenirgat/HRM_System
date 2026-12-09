@@ -162,3 +162,28 @@ requirement points, each requirement counted up to its level; READY_NOW = no gap
 short by more than one level, otherwise DEVELOP; expert = level 4+. The development plan greedily picks the programmes that close the
 most gap points (shorter first on a tie), each gap once. The sync reads Talent's competencies, programmes, career-path steps (role
 requirements), open requisitions (positions) and each live employee's skill gaps.
+
+### 3.2.5 Scenario Analysis & Decision Support (HR and System Admin only)
+- `GET /api/analytics/scenarios/templates` — ready-made scenarios: hiring freeze, growth to meet demand, merge HR into Finance, pay equity, reduction.
+- `POST /api/analytics/scenarios/simulate` — body: `horizon_months` (3-24), optional `revenue_growth_pct` / `productivity_gain_pct`, and any
+  combination of levers:
+  - `workforce_changes[]`: `department_id`, `change` (negative = reduction), `month`, optional `severance_months`;
+  - `recruitment_plans[]`: `department_id`, `mode` `FIXED` (`monthly_hires`, 0 = freeze) or `MEET_DEMAND`, `time_to_fill_months`, optional `cost_per_hire`;
+  - `restructurings[]`: `from_department_id`, `to_department_id`, `employees` (empty = merge all), `month`, `eliminated_positions`, `productivity_loss_pct`;
+  - `compensation_changes[]`: `department_id` (empty = everyone), `raise_pct`, `month`;
+  - `pay_equity`: `target_pct` of the department median, optional `department_id`.
+
+  Returns baseline and scenario summaries, `impact` (scenario − baseline, with `net_financial_impact` = cost saved + revenue at risk
+  avoided), monthly series, per-department results, the timeline of events, the pay-equity effect, `warnings` and a plain-language `headline`.
+  Unknown departments, a lever after the horizon or a restructuring within one department give `422`.
+- `POST /api/analytics/scenarios` — save (`name`, `description` + the simulate body); `201`, audited `SCENARIO_SAVED`.
+- `GET /api/analytics/scenarios` — saved scenarios; `GET /api/analytics/scenarios/{id}` — re-run on today's data next to the saved impact.
+- `POST /api/analytics/scenarios/compare` — `scenario_ids` (2-4): re-runs them, ranks by net impact and explains trade-offs.
+
+Engine (`services/analytics/domain/scenarios.py`): the 3.2.2 stock-and-flow model run per department, month by month, with the measured
+attrition, hiring pace, cost per employee, January review and payroll seasonality. Transfers move people, payroll, workload, hiring pace
+and attrition together; eliminated positions remove the post and its work. One-off costs: severance (one month of gross pay per year of
+service plus about six weeks' notice: Law No. 1475 Art. 14 and Labour Law No. 4857 Art. 17) and recruitment (1.5 months of gross pay per hire by default).
+Revenue at risk = demand shortfall (FTE) × revenue per FTE-month. Pay equity re-scores the 3.2.3 attrition model with the raised pay.
+Warnings: collective dismissal thresholds of Labour Law No. 4857 Art. 29; reductions in departments with an expert shortage (3.2.4);
+hiring above twice the historical pace; capacity below or above demand; transition productivity after restructuring.

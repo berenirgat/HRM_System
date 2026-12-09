@@ -253,3 +253,17 @@ class OpenRoleFact(AnalyticsBase):
     title = Column(String(160), nullable=True)
     status = Column(String(16), nullable=False, default="OPEN")
     source = Column(String(24), nullable=False)
+
+
+class ScenarioRecord(AnalyticsBase):
+    """A saved what-if scenario (3.2.5): its levers and the impact it had when saved."""
+
+    __tablename__ = "scenarios"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    name = Column(String(120), nullable=False)
+    description = Column(Text, nullable=True)
+    request_json = Column(Text, nullable=False)
+    impact_json = Column(Text, nullable=False)
+    created_by = Column(String(80), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=_utcnow)

@@ -18,6 +18,7 @@ from services.analytics.api.attrition import router as attrition_router
 from services.analytics.api.dashboard import router as dashboard_router
 from services.analytics.api.dependencies import require_roles
 from services.analytics.api.planning import router as planning_router
+from services.analytics.api.scenarios import router as scenarios_router
 from services.analytics.api.skills import router as skills_router
 from services.analytics.domain.errors import DomainError
 from services.analytics.events.contracts import SUBSCRIBED_EVENTS
@@ -64,14 +65,14 @@ def create_analytics_app(
     cache = TTLCache(default_ttl_seconds=settings.cache_ttl_seconds)
 
     def invalidate_cache() -> None:
-        cache.invalidate_prefix("analytics:")  # dashboard, forecast, attrition and skills results
+        cache.invalidate_prefix("analytics:")  # dashboard, forecast, attrition, skills and scenario results
 
     AnalyticsEventSubscribers(session_factory, on_change=invalidate_cache).register(bus)
 
     app = FastAPI(
         title="NexusHRM People Analytics & Workforce Intelligence Service (Module 3)",
         version="1.0.0",
-        description="HR analytics dashboard, workforce forecasting, attrition prediction and skills intelligence built on a pseudonymous analytics store fed by Table 2 events and REST syncs.",
+        description="HR analytics dashboard, workforce forecasting, attrition prediction, skills intelligence and scenario analysis built on a pseudonymous analytics store fed by Table 2 events and REST syncs.",
     )
     app.state.session_factory = session_factory
     app.state.event_bus = bus
@@ -105,6 +106,7 @@ def create_analytics_app(
     app.include_router(planning_router)
     app.include_router(attrition_router)
     app.include_router(skills_router)
+    app.include_router(scenarios_router)
     return app
 
 

@@ -1,6 +1,6 @@
 # NexusHRM — Enterprise HRM System (CS411 Project #2)
 
-**NexusHRM** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). This repository implements **Module 1: Core HR & Workforce Administration**, **Module 2: Talent Acquisition & Development** and **Module 3: People Analytics & Workforce Intelligence** (3.2.1 HR Analytics Dashboard, 3.2.2 Workforce Planning & Forecasting, 3.2.3 Employee Retention & Attrition Prediction and 3.2.4 Skills & Talent Intelligence so far) alongside the shared platform capabilities (API Gateway, Identity Management with TOTP MFA, Event Bus, Append-Only Audit Log, and External Adapters) and the module boundary for Module 4.
+**NexusHRM** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). This repository implements **Module 1: Core HR & Workforce Administration**, **Module 2: Talent Acquisition & Development** and **Module 3: People Analytics & Workforce Intelligence** (3.2.1 HR Analytics Dashboard, 3.2.2 Workforce Planning & Forecasting, 3.2.3 Employee Retention & Attrition Prediction, 3.2.4 Skills & Talent Intelligence and 3.2.5 Scenario Analysis & Decision Support) alongside the shared platform capabilities (API Gateway, Identity Management with TOTP MFA, Event Bus, Append-Only Audit Log, and External Adapters) and the module boundary for Module 4.
 
 ## Repository Structure
 
@@ -75,6 +75,7 @@ All functional and quality-attribute verification tests are located in `tests/`:
 - `tests/test_analytics_forecasting.py`: 3.2.2 forecasting model on hand-made inputs, objectives, saved plans, manager/small-department privacy, PER-01/06
 - `tests/test_analytics_attrition.py`: 3.2.3 point-in-time features and labels, model benchmark and card, HR-only audited risk list, manager aggregate, small-team suppression, retraining, PER-01/06
 - `tests/test_analytics_skills.py`: 3.2.4 fit/readiness/gap rules on hand-made data, skill-gap overview and heatmap, internal role matching, profiles, live Talent assessments via sync, access and suppression, PER-01/06
+- `tests/test_analytics_scenarios.py`: 3.2.5 scenario engine on hand-made inputs, templates, decision-support warnings (Labour Law Art. 29, skills, recruiting capacity), pay equity via the attrition model, saved scenarios and comparison, HR-only access, PER-01
 
 Run with:
 ```bash

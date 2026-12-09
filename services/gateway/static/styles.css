@@ -251,3 +251,12 @@ select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
 .heatmap td.heat-cell { text-align: center; font-weight: 600; font-size: 0.85rem; border: 2px solid var(--surface); }
 .heatmap td.heat-na { color: var(--muted); background: #fafafa; font-weight: 400; }
 .heat-swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; border: 1px solid #cbd5e1; }
+
+/* 3.2.5 scenarios */
+.lever { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px 2px; margin-bottom: 12px; background: #fafcff; }
+.lever-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 10px; }
+.lever-head .btn { margin-left: auto; }
+.form-grid select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.85rem; width: 100%; background: #fff; }
+.template-row { margin: 6px 0 16px; flex-wrap: wrap; }
+.warnings li { margin-bottom: 8px; line-height: 1.5; }
+#sc-name { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.85rem; min-width: 280px; }

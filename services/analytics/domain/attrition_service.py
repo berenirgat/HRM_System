@@ -161,6 +161,14 @@ class AttritionService:
         }
 
     # ------------------------------------------------------------------ scoring
+    def predict(self, features: list[dict[str, Any]]) -> list[float]:
+        """Probabilities of the active model for hand-built feature rows (used by 3.2.5 what-if scenarios)."""
+        if not features:
+            return []
+        am = _model_module()
+        pipeline = am.loads(self._active().model_blob)
+        return [float(p) for p in pipeline.predict_proba(am.to_matrix(features))[:, 1]]
+
     def _scores(self, as_of: date) -> tuple[AttritionModelRecord, list[dict[str, Any]]]:
         record = self._active()
         key = f"{CACHE_PREFIX}{record.id}|{as_of.isoformat()}"

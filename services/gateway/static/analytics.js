@@ -6,7 +6,7 @@
   const FILTER_ROLES = ["HR_ADMIN", "SYSTEM_ADMIN", "PAYROLL_ADMIN"];
   let renderSeq = 0;
   const state = { section: "dashboard", months: 12, department: "", departments: null, horizon: 12, overrides: {} };
-  const SECTIONS = [["dashboard", "3.2.1 HR Analytics Dashboard"], ["planning", "3.2.2 Workforce Planning"], ["attrition", "3.2.3 Attrition Risk"], ["skills", "3.2.4 Skills & Talent"]];
+  const SECTIONS = [["dashboard", "3.2.1 HR Analytics Dashboard"], ["planning", "3.2.2 Workforce Planning"], ["attrition", "3.2.3 Attrition Risk"], ["skills", "3.2.4 Skills & Talent"], ["scenarios", "3.2.5 Scenarios"]];
   const ATTRITION_ROLES = [...HR_ROLES, "MANAGER"];
   Object.assign(state, { riskLevel: "", riskDept: "", names: null });
   const ASSUMPTIONS = [
@@ -24,10 +24,10 @@
   const num = (v, d = 0) => (v === null || v === undefined ? "–" : Number(v).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
   const money = (v) => {
     if (v === null || v === undefined) return "–";
-    const a = Math.abs(v);
-    if (a >= 1e6) return `₺${(v / 1e6).toFixed(1)}M`;
-    if (a >= 1e3) return `₺${(v / 1e3).toFixed(0)}K`;
-    return `₺${num(v)}`;
+    const a = Math.abs(v), sign = v < 0 ? "−" : "";
+    if (a >= 1e6) return `${sign}₺${(a / 1e6).toFixed(1)}M`;
+    if (a >= 1e3) return `${sign}₺${(a / 1e3).toFixed(0)}K`;
+    return `${sign}₺${num(a)}`;
   };
   const pct = (v, d = 1) => (v === null || v === undefined ? "–" : `${num(v, d)}%`);
   const monthLabel = (p) => new Date(`${p}-01T00:00:00`).toLocaleString("en-US", { month: "short", year: "2-digit" });
@@ -111,6 +111,9 @@
       if (state.section === "attrition") {
         if (!ATTRITION_ROLES.includes(role())) throw new Error("Attrition analytics are available to HR and managers.");
         html = tabs + await attritionView();
+      } else if (state.section === "scenarios") {
+        if (!HR_ROLES.includes(role())) throw new Error("Scenario analysis is available to HR only.");
+        html = tabs + await scenariosView();
       } else if (state.section === "skills") {
         if (!ATTRITION_ROLES.includes(role())) throw new Error("Skills analytics are available to HR and managers.");
         html = tabs + await skillsView();
@@ -502,6 +505,199 @@
     return html;
   }
 
+  // ------------------------------------------------------------------ 3.2.5 scenario analysis
+  const blankScenario = () => ({ horizon_months: 12, revenue_growth_pct: null, productivity_gain_pct: null, workforce_changes: [], recruitment_plans: [], restructurings: [], compensation_changes: [], pay_equity: null });
+  const LEVERS = {
+    workforce_changes: { label: "Workforce change", hint: "Reduce (negative) or grow a department in one month.", blank: { department_id: "dept-eng", change: -5, month: 1, severance_months: null },
+      fields: [["department_id", "dept", "Department"], ["change", "int", "Change (− = reduction)"], ["month", "int", "Month"], ["severance_months", "num", "Severance months (empty = estimate)"]] },
+    recruitment_plans: { label: "Recruitment plan", hint: "Fixed pace (0 = freeze) or hire to meet demand, after the time to fill.", blank: { department_id: "dept-eng", mode: "FIXED", monthly_hires: 0, time_to_fill_months: 2, cost_per_hire: null },
+      fields: [["department_id", "dept", "Department"], ["mode", "mode", "Mode"], ["monthly_hires", "num", "Hires / month (fixed)"], ["time_to_fill_months", "int", "Time to fill (months)"], ["cost_per_hire", "num", "Cost per hire (empty = estimate)"]] },
+    restructurings: { label: "Restructuring", hint: "Move people and their work; remove duplicate positions.", blank: { from_department_id: "dept-hr", to_department_id: "dept-fin", employees: null, month: 3, eliminated_positions: 0, productivity_loss_pct: 15 },
+      fields: [["from_department_id", "dept", "From"], ["to_department_id", "dept", "Into"], ["employees", "int", "People (empty = everyone)"], ["month", "int", "Month"], ["eliminated_positions", "int", "Positions removed"], ["productivity_loss_pct", "num", "Productivity loss % (3 months)"]] },
+    compensation_changes: { label: "Pay raise", hint: "One-off raise on top of the January review.", blank: { department_id: null, raise_pct: 5, month: 1 },
+      fields: [["department_id", "deptAll", "Department"], ["raise_pct", "num", "Raise %"], ["month", "int", "Month"]] },
+  };
+  const SEVERITY = { HIGH: ["risk-high", "▲", "High"], MEDIUM: ["risk-medium", "●", "Medium"], LOW: ["risk-low", "▽", "Low"] };
+  const sevBadge = (s) => `<span class="risk-badge ${SEVERITY[s][0]}">${SEVERITY[s][1]} ${SEVERITY[s][2]}</span>`;
+  const signed = (v, f = money) => (v > 0 ? `+${f(v)}` : f(v));
+  const SC_COLORS = { required: "#64748b", baseline: "#f47230", scenario: "#257de0" };
+
+  function leverField(list, i, [key, type, label], value) {
+    const path = `${list}.${i}.${key}`;
+    const depts = state.departments || [];
+    let input;
+    if (type === "dept" || type === "deptAll") {
+      input = `<select data-sc="${path}">${type === "deptAll" ? `<option value="" ${!value ? "selected" : ""}>Everyone</option>` : ""}${depts.map((x) => `<option value="${esc(x.id)}" ${x.id === value ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`;
+    } else if (type === "mode") {
+      input = `<select data-sc="${path}">${[["FIXED", "Fixed pace"], ["MEET_DEMAND", "Meet demand"]].map(([v, l]) => `<option value="${v}" ${v === value ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+    } else {
+      input = `<input type="number" step="${type === "int" ? 1 : "any"}" data-sc="${path}" data-type="${type}" value="${value ?? ""}">`;
+    }
+    return `<label><span>${esc(label)}</span>${input}</label>`;
+  }
+
+  function scenarioEditor() {
+    const r = state.sc;
+    let html = `<div class="form-grid">
+      <label><span>Horizon</span><select data-sc="horizon_months">${[6, 12, 18, 24].map((h) => `<option value="${h}" ${h === r.horizon_months ? "selected" : ""}>${h} months</option>`).join("")}</select></label>
+      <label><span>Revenue growth % / year (empty = historical)</span><input type="number" step="any" data-sc="revenue_growth_pct" data-type="num" value="${r.revenue_growth_pct ?? ""}"></label>
+      <label><span>Productivity gain % / year (empty = historical)</span><input type="number" step="any" data-sc="productivity_gain_pct" data-type="num" value="${r.productivity_gain_pct ?? ""}"></label></div>`;
+    Object.entries(LEVERS).forEach(([list, def]) => {
+      r[list].forEach((lever, i) => {
+        html += `<div class="lever"><div class="lever-head"><strong>${esc(def.label)}</strong><span class="muted">${esc(def.hint)}</span><button class="btn btn-outline btn-sm" data-an="sc-remove" data-key="${list}.${i}" aria-label="Remove ${esc(def.label)}">Remove</button></div>
+          <div class="form-grid">${def.fields.map((f) => leverField(list, i, f, lever[f[0]])).join("")}</div></div>`;
+      });
+    });
+    if (r.pay_equity) {
+      html += `<div class="lever"><div class="lever-head"><strong>Pay equity</strong><span class="muted">Raise everyone below the target share of their department median; the attrition model estimates the retention effect.</span><button class="btn btn-outline btn-sm" data-an="sc-remove" data-key="pay_equity">Remove</button></div>
+        <div class="form-grid"><label><span>Target % of median</span><input type="number" step="any" data-sc="pay_equity.target_pct" data-type="num" value="${r.pay_equity.target_pct}"></label>
+        ${leverField("pay_equity", "x", ["department_id", "deptAll", "Department"], r.pay_equity.department_id).replace('data-sc="pay_equity.x.department_id"', 'data-sc="pay_equity.department_id"')}</div></div>`;
+    }
+    html += `<div class="row-gap">${Object.entries(LEVERS).map(([list, def]) => `<button class="btn btn-outline btn-sm" data-an="sc-add" data-key="${list}">+ ${esc(def.label)}</button>`).join("")}
+      ${r.pay_equity ? "" : `<button class="btn btn-outline btn-sm" data-an="sc-add" data-key="pay_equity">+ Pay equity</button>`}
+      <button class="btn btn-primary btn-sm" data-an="sc-run">Run scenario</button><button class="btn btn-outline btn-sm" data-an="sc-clear">Clear</button></div>`;
+    return html;
+  }
+
+  function scenarioRequest() {
+    const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== "" && v !== undefined));
+    const r = state.sc;
+    const body = clean({ horizon_months: r.horizon_months, revenue_growth_pct: r.revenue_growth_pct, productivity_gain_pct: r.productivity_gain_pct });
+    Object.keys(LEVERS).forEach((list) => { body[list] = r[list].map(clean); });
+    if (r.pay_equity) body.pay_equity = clean(r.pay_equity);
+    return body;
+  }
+
+  function scenarioResult(res) {
+    const im = res.impact, b = res.baseline, s = res.scenario;
+    const better = im.net_financial_impact >= 0;
+    let html = `<div class="card"><div class="card-header"><div><h3>Business impact</h3><p class="muted chart-sub">${esc(res.headline)}</p></div>
+      <span class="risk-badge ${better ? "risk-ready" : "risk-high"}">${better ? "▲ Better than now" : "▼ Worse than now"}</span></div>
+      <p class="hint-banner">${esc(res.disclaimer)}</p></div>`;
+    html += `<div class="kpi-grid">${[
+      tile("Net financial impact", signed(im.net_financial_impact), "cost saved + revenue at risk avoided"),
+      tile("Change in total cost", signed(im.total_cost), `${money(s.total_cost)} in the scenario, incl. one-off costs`),
+      tile("Change in revenue at risk", signed(im.revenue_at_risk_total), `${num(s.shortfall_fte_months)} FTE-months below demand`),
+      tile("Headcount at the end", num(s.headcount_end), `${signed(im.headcount_end, num)} against ${num(b.headcount_end)}; demand ${num(s.required_headcount_end)}`),
+      tile("One-off costs", money(s.severance_cost_total + s.recruitment_cost_total), `severance ${money(s.severance_cost_total)} · recruiting ${money(s.recruitment_cost_total)}`),
+      tile("Expected leavers", num(s.expected_leavers, 1), `${signed(im.expected_leavers, (v) => num(v, 1))} against the baseline`),
+    ].join("")}</div>`;
+    if (res.warnings.length) {
+      html += `<div class="card"><h3>Decision support</h3><ul class="clean-list warnings">${res.warnings.map((w) => `<li>${sevBadge(w.severity)} ${esc(w.message)}</li>`).join("")}</ul></div>`;
+    }
+    const labels = res.monthly.map((m) => m.period);
+    html += `<div class="two-col"><div class="card"><h3>Headcount</h3><p class="muted chart-sub">Month-end headcount in the scenario and if nothing changes, against the headcount demand requires.</p>${multiLine(labels, [
+        { name: "Demand", color: SC_COLORS.required, dashed: true, values: res.monthly.map((m) => m.required_headcount) },
+        { name: "Baseline", color: SC_COLORS.baseline, values: res.monthly.map((m) => m.baseline_headcount) },
+        { name: "Scenario", color: SC_COLORS.scenario, values: res.monthly.map((m) => m.scenario_headcount) },
+      ], { fmt: (v) => num(v), title: "Headcount: scenario vs baseline vs demand" })}</div>
+      <div class="card"><h3>Monthly personnel cost</h3><p class="muted chart-sub">Payroll with employer contributions, the January review and payroll seasonality (bonus months); one-off costs excluded.</p>${multiLine(labels, [
+        { name: "Baseline", color: SC_COLORS.baseline, values: res.monthly.map((m) => m.baseline_cost) },
+        { name: "Scenario", color: SC_COLORS.scenario, values: res.monthly.map((m) => m.scenario_cost) },
+      ], { fmt: money, title: "Monthly personnel cost: scenario vs baseline" })}</div></div>`;
+    const ROWS = [["Headcount at the end", "headcount_end", num], ["Hires", "total_hires", num], ["Expected leavers", "expected_leavers", (v) => num(v, 1)],
+      ["Personnel cost", "personnel_cost_total", money], ["Severance", "severance_cost_total", money], ["Recruitment cost", "recruitment_cost_total", money],
+      ["Total cost", "total_cost", money], ["Capacity (hours)", "capacity_hours_total", num], ["Shortfall (FTE-months)", "shortfall_fte_months", (v) => num(v, 1)],
+      ["Revenue at risk", "revenue_at_risk_total", money]];
+    html += `<div class="two-col"><div class="card"><h3>Scenario vs baseline</h3><div class="table-wrap"><table><thead><tr><th>Over ${res.horizon_months} months</th><th>Baseline</th><th>Scenario</th><th>Change</th></tr></thead><tbody>${
+      ROWS.map(([l, k, f]) => `<tr><td>${l}</td><td>${f(b[k])}</td><td>${f(s[k])}</td><td><strong>${signed(im[k], f)}</strong></td></tr>`).join("")}</tbody></table></div></div>
+      <div class="card"><h3>By department</h3><div class="table-wrap"><table><thead><tr><th>Department</th><th>Now</th><th>End: baseline</th><th>End: scenario</th><th>Demand</th><th>Cost change</th></tr></thead><tbody>${
+      res.by_department.map((d) => `<tr><td><strong>${esc(d.department_name)}</strong></td><td>${num(d.headcount_now)}</td><td>${num(d.baseline_headcount_end)}</td><td>${num(d.scenario_headcount_end)}</td><td>${num(d.required_headcount_end)}</td><td>${signed(d.personnel_cost_change)}</td></tr>`).join("")}</tbody></table></div>
+      ${res.pay_equity ? `<h4>Pay equity</h4><p>${num(res.pay_equity.employees_raised)} employees raised to ${num(res.pay_equity.target_pct)}% of their department median, ${money(res.pay_equity.monthly_cost)} a month. The attrition model expects ${num(res.pay_equity.expected_leavers_avoided_6m, 1)} fewer voluntary leavers in six months.</p><p class="muted">${esc(res.pay_equity.method)}</p>` : ""}</div></div>`;
+    html += `<div class="card"><h3>Save this scenario</h3><div class="row-gap"><input id="sc-name" placeholder="Scenario name" maxlength="120"><button class="btn btn-primary btn-sm" data-an="sc-save">Save</button></div></div>`;
+    return html;
+  }
+
+  async function scenariosView() {
+    if (!state.sc) state.sc = blankScenario();
+    const [templates, saved] = await Promise.all([state.scTemplates || apiFetch(`${A}/scenarios/templates`), apiFetch(`${A}/scenarios`)]);
+    state.scTemplates = templates;
+    let html = `<div class="card"><h3>3.2.5 Scenario Analysis &amp; Decision Support</h3>
+      <p class="muted chart-sub">Combine workforce changes, recruitment plans, restructuring and compensation, then compare the business impact with carrying on as now. Start from a template or add levers.</p>
+      <div class="row-gap template-row">${templates.map((t) => `<button class="btn btn-outline btn-sm" data-an="sc-template" data-key="${esc(t.key)}" title="${esc(t.description)}">${esc(t.name)}</button>`).join("")}</div>
+      ${scenarioEditor()}</div>`;
+    if (state.scResult) html += scenarioResult(state.scResult);
+    html += `<div class="card"><h3>Saved scenarios</h3>${saved.length ? `<p class="muted chart-sub">Tick 2-4 scenarios to compare them on today's data.</p><div class="table-wrap"><table><thead><tr><th></th><th>Scenario</th><th>Saved</th><th>Net impact when saved</th><th></th></tr></thead><tbody>${
+      saved.map((x) => `<tr><td><input type="checkbox" data-sc-pick="${esc(x.id)}" ${(state.scPick || []).includes(x.id) ? "checked" : ""} aria-label="Compare ${esc(x.name)}"></td><td><strong>${esc(x.name)}</strong></td><td>${esc(x.created_at.slice(0, 16).replace("T", " "))} by ${esc(x.created_by)}</td>
+        <td>${signed(x.saved_result.impact.net_financial_impact)}</td><td><button class="btn btn-outline btn-sm" data-an="sc-load" data-key="${esc(x.id)}">Open</button></td></tr>`).join("")}</tbody></table></div>
+      <button class="btn btn-primary btn-sm" data-an="sc-compare">Compare selected</button>` : '<p class="muted">No saved scenarios yet.</p>'}</div>`;
+    if (state.scCompare) {
+      const c = state.scCompare;
+      const cols = [["Net financial impact", (x) => signed(x.impact.net_financial_impact)], ["Total cost", (x) => money(x.scenario.total_cost)], ["Revenue at risk", (x) => money(x.scenario.revenue_at_risk_total)],
+        ["Headcount at the end", (x) => num(x.scenario.headcount_end)], ["One-off costs", (x) => money(x.scenario.severance_cost_total + x.scenario.recruitment_cost_total)], ["Warnings", (x) => ["HIGH", "MEDIUM"].filter((l) => x.warnings[l]).map((l) => `${sevBadge(l)} ${x.warnings[l]}`).join(" ") || "–"]];
+      html += `<div class="card" id="sc-compare"><h3>Comparison</h3><ul class="clean-list">${c.recommendation.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+        <div class="table-wrap"><table><thead><tr><th></th><th>Baseline</th>${c.scenarios.map((x) => `<th>${x.scenario_id === c.recommendation.best_scenario_id ? "✓ " : ""}${esc(x.name)}</th>`).join("")}</tr></thead><tbody>${
+        cols.map(([l, f]) => `<tr><td>${l}</td><td>${l === "Net financial impact" ? "–" : l === "Warnings" ? "–" : l === "Total cost" ? money(c.baseline.total_cost) : l === "Revenue at risk" ? money(c.baseline.revenue_at_risk_total) : l === "Headcount at the end" ? num(c.baseline.headcount_end) : money(c.baseline.severance_cost_total + c.baseline.recruitment_cost_total)}</td>${c.scenarios.map((x) => `<td>${f(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+        <p class="muted">${esc(c.disclaimer)}</p></div>`;
+    }
+    return html;
+  }
+
+  document.addEventListener("input", (e) => {
+    const f = e.target.closest?.("[data-sc]");
+    if (!f || !state.sc) return;
+    const parts = f.dataset.sc.split(".");
+    let v = f.value;
+    if (f.dataset.type === "int") v = v === "" ? null : parseInt(v, 10);
+    else if (f.dataset.type === "num") v = v === "" ? null : Number(v);
+    else if (parts[0] === "horizon_months") v = Number(v);
+    else if (v === "") v = null;
+    let target = state.sc;
+    parts.slice(0, -1).forEach((p) => { target = target[/^\d+$/.test(p) ? Number(p) : p]; });
+    target[parts[parts.length - 1]] = v;
+  });
+
+  async function scenarioAction(b) {
+    const a = b.dataset.an;
+    if (a === "sc-add") {
+      if (b.dataset.key === "pay_equity") state.sc.pay_equity = { target_pct: 90, department_id: null };
+      else state.sc[b.dataset.key].push({ ...LEVERS[b.dataset.key].blank });
+      return render();
+    }
+    if (a === "sc-remove") {
+      const [list, i] = b.dataset.key.split(".");
+      if (list === "pay_equity") state.sc.pay_equity = null; else state.sc[list].splice(Number(i), 1);
+      return render();
+    }
+    if (a === "sc-clear") { state.sc = blankScenario(); state.scResult = null; return render(); }
+    if (a === "sc-template") {
+      const t = state.scTemplates.find((x) => x.key === b.dataset.key);
+      state.sc = { ...blankScenario(), ...JSON.parse(JSON.stringify(t.request)) };
+      state.scName = t.name;
+    }
+    if (a === "sc-load") {
+      const saved = await apiFetch(`${A}/scenarios/${encodeURIComponent(b.dataset.key)}`);
+      state.sc = { ...blankScenario(), ...saved.saved.request };
+      state.scResult = saved; state.scName = saved.saved.name;
+      await render();
+      return;
+    }
+    if (a === "sc-template" || a === "sc-run") {
+      b.disabled = true;
+      try { state.scResult = await apiFetch(`${A}/scenarios/simulate`, { method: "POST", body: JSON.stringify(scenarioRequest()) }); }
+      catch (err) { showToast(`Error: ${err.message}`); }
+      await render();
+      if (state.scName) { const n = document.getElementById("sc-name"); if (n) n.value = state.scName; }
+      return;
+    }
+    if (a === "sc-save") {
+      const name = document.getElementById("sc-name")?.value.trim();
+      if (!name) { showToast("Give the scenario a name first."); return; }
+      try { await apiFetch(`${A}/scenarios`, { method: "POST", body: JSON.stringify({ ...scenarioRequest(), name }) }); showToast(`Scenario "${name}" saved.`); }
+      catch (err) { showToast(`Error: ${err.message}`); }
+      return render();
+    }
+    if (a === "sc-compare") {
+      const ids = [...document.querySelectorAll("[data-sc-pick]:checked")].map((x) => x.dataset.scPick);
+      state.scPick = ids;
+      if (ids.length < 2 || ids.length > 4) { showToast("Tick between 2 and 4 saved scenarios."); return; }
+      try { state.scCompare = await apiFetch(`${A}/scenarios/compare`, { method: "POST", body: JSON.stringify({ scenario_ids: ids }) }); }
+      catch (err) { showToast(`Error: ${err.message}`); return; }
+      await render();
+      document.getElementById("sc-compare")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
   // ------------------------------------------------------------------ interaction
   const tooltip = document.createElement("div");
   tooltip.className = "chart-tooltip hidden";
@@ -537,6 +733,7 @@
     const b = e.target.closest("[data-an]");
     if (!b || !document.getElementById("analytics-root")?.contains(b)) return;
     if (b.dataset.an === "section") { state.section = b.dataset.key; return render(); }
+    if (b.dataset.an.startsWith("sc-")) return scenarioAction(b);
     if (b.dataset.an === "skill-profile") {
       state.skillEmployee = b.dataset.key;
       await render();
