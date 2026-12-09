@@ -111,3 +111,16 @@ Indicator definitions (`services/analytics/domain/kpis.py`): turnover = leavers 
 absenteeism = unplanned absence days / scheduled days (annual leave excluded); time to fill = opened → filled days; offer acceptance = hires / offers;
 labour cost = gross + employer contributions; utilisation = hours worked / (scheduled days × 8). Rates built on monthly totals
 (absenteeism, utilisation, labour cost) use closed months only, so a half-recorded running month never skews them.
+
+### 3.2.2 Workforce Planning & Forecasting
+- `POST /api/analytics/workforce-planning/forecast` — body: `horizon_months` (3-24), `department_id`, and optional business objectives
+  `revenue_growth_pct`, `productivity_gain_pct`, `salary_increase_pct`, `annual_attrition_pct`. Any objective left out is measured from
+  the last 12 closed months against the 12 before (`assumptions.sources` says which). Returns the monthly plan (required, planned and
+  status-quo headcount, hires, leavers, capacity hours, personnel cost), a summary, a per-department breakdown and a 6-month backtest (MAPE).
+  Same role scope as the dashboard: managers get their own department without any cost field; small departments get no cost forecast.
+- `POST /api/analytics/workforce-planning/plans` (HR) — save a forecast as a named plan (audited `WORKFORCE_PLAN_SAVED`).
+- `GET /api/analytics/workforce-planning/plans` (HR, Payroll) — saved plans with their assumptions and summary.
+
+Model (`services/analytics/domain/forecasting.py`): demand = today's headcount × ((1 + revenue growth) / (1 + productivity gain))^(months/12);
+supply = headcount × (1 − monthly attrition) + historical monthly hires; hires = what closes the gap after leavers; cost = planned headcount ×
+current cost per employee × payroll seasonality × (1 + salary increase) per January; capacity = headcount × working days × 8 h × utilisation.

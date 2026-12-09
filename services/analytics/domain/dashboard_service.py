@@ -18,20 +18,11 @@ from services.analytics.domain.access import METRICS, DashboardScope, resolve_sc
 from services.analytics.domain.errors import DomainError
 from services.analytics.domain.periods import period_of, period_range
 from services.analytics.domain.principal import Principal
-from services.analytics.persistence.models import (
-    AttendanceMonthly,
-    BusinessMetric,
-    DepartmentDim,
-    PayrollPeriodFact,
-    PerformanceFact,
-    ProcessedEvent,
-    RecruitmentFact,
-    SyncRun,
-    WorkforceFact,
-)
+from services.analytics.domain.store import load_scope
+from services.analytics.persistence.models import DepartmentDim, ProcessedEvent, SyncRun, WorkforceFact
 
 
-CACHE_PREFIX = "dashboard:"
+CACHE_PREFIX = "analytics:dashboard:"
 MIN_MONTHS, MAX_MONTHS = 3, 24
 
 
@@ -81,29 +72,14 @@ class DashboardService:
     # ------------------------------------------------------------------ computation
     def _compute(self, scope: DashboardScope, months: int, as_of: date) -> dict[str, Any]:
         window = kpis.Window(periods=period_range(period_of(as_of), months), as_of=as_of)
-        names = {d.id: d.name for d in self.db.query(DepartmentDim)}
-        dept = scope.department_id
-
-        workforce = self.db.query(WorkforceFact)
-        attendance = self.db.query(AttendanceMonthly).filter(AttendanceMonthly.period.in_(window.periods))
-        requisitions = self.db.query(RecruitmentFact)
-        if dept:
-            workforce = workforce.filter(WorkforceFact.department_id == dept)
-            attendance = attendance.filter(AttendanceMonthly.department_id == dept)
-            requisitions = requisitions.filter(RecruitmentFact.department_id == dept)
-        facts = workforce.all()
-        attendance_rows = attendance.all()
-        employee_ids = {f.employee_id for f in facts}
-        ratings = [r for r in self.db.query(PerformanceFact).all() if r.employee_id in employee_ids]
+        data = load_scope(self.db, scope.department_id, window.periods)
+        names, dept, facts, attendance_rows = data.names, data.department_id, data.facts, data.attendance
+        payroll, revenue, ratings = data.payroll, data.revenue, data.ratings
         active = [f for f in facts if kpis.is_active(f, as_of)]
         active_by_dept: dict[str, int] = {}
         for f in active:
             key = f.department_id or "unassigned"
             active_by_dept[key] = active_by_dept.get(key, 0) + 1
-
-        org_level = dept is None
-        payroll = self.db.query(PayrollPeriodFact).filter(PayrollPeriodFact.period.in_(window.periods)).all() if org_level else None
-        revenue = self.db.query(BusinessMetric).filter(BusinessMetric.period.in_(window.periods)).all() if org_level else None
 
         k = self.min_group_size
         headcount = kpis.headcount_metric(facts, window, names, k)
@@ -116,7 +92,7 @@ class DashboardService:
             elif metric == "absenteeism":
                 computed[metric] = kpis.absenteeism_metric(attendance_rows, window, names, active_by_dept, k)
             elif metric == "recruitment":
-                computed[metric] = kpis.recruitment_metric(requisitions.all(), window, names, active_by_dept, k)
+                computed[metric] = kpis.recruitment_metric(data.requisitions, window, names, active_by_dept, k)
             elif metric == "labor_costs":
                 computed[metric] = kpis.labor_cost_metric(payroll, revenue, active, window, names, k)
             elif metric == "productivity":

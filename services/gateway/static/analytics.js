@@ -1,10 +1,20 @@
-// Module 3 portal: People Analytics & Workforce Intelligence (3.2.1 HR Analytics Dashboard).
+// Module 3 portal: People Analytics & Workforce Intelligence (3.2.1 Dashboard, 3.2.2 Workforce Planning).
 // Self-contained like talent.js; relies on authState/apiFetch/showToast from app.js.
 (function () {
   const A = "/api/analytics";
   const HR_ROLES = ["HR_ADMIN", "SYSTEM_ADMIN"];
   const FILTER_ROLES = ["HR_ADMIN", "SYSTEM_ADMIN", "PAYROLL_ADMIN"];
-  const state = { months: 12, department: "", departments: null };
+  const state = { section: "dashboard", months: 12, department: "", departments: null, horizon: 12, overrides: {} };
+  const SECTIONS = [["dashboard", "3.2.1 HR Analytics Dashboard"], ["planning", "3.2.2 Workforce Planning"]];
+  const ASSUMPTIONS = [
+    ["revenue_growth_pct", "Revenue growth / year (%)"],
+    ["productivity_gain_pct", "Productivity gain / year (%)"],
+    ["annual_attrition_pct", "Attrition / year (%)"],
+    ["salary_increase_pct", "Salary review / year (%)"],
+  ];
+  // Categorical slots 1-2 of the validated reference palette (adjacent CVD ΔE 26.6); orange is below 3:1 contrast,
+  // so the forecast chart also carries a legend, direct end labels, a dashed stroke and a table view.
+  const SERIES = { actual: "#64748b", required: "#257de0", status_quo: "#f47230" };
 
   const role = () => authState.user.role;
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -89,15 +99,23 @@
       root.innerHTML = `<div class="card"><h3>People Analytics</h3><p class="muted">Workforce analytics are available to HR, payroll and managers.</p></div>`;
       return;
     }
-    root.innerHTML = `<div class="card"><p class="muted">Loading workforce indicators…</p></div>`;
+    const tabs = `<div class="row-gap section-tabs">${SECTIONS.map(([key, label]) => `<button class="btn btn-sm ${key === state.section ? "btn-primary" : "btn-outline"}" data-an="section" data-key="${key}">${esc(label)}</button>`).join("")}</div>`;
+    root.innerHTML = `${tabs}<div class="card"><p class="muted">Loading workforce indicators…</p></div>`;
     try {
       if (FILTER_ROLES.includes(role()) && !state.departments) state.departments = await apiFetch(`${A}/dashboard/departments`);
-      const q = new URLSearchParams({ months: state.months });
-      if (state.department) q.set("department_id", state.department);
-      const d = await apiFetch(`${A}/dashboard?${q}`);
-      root.innerHTML = view(d);
+      if (state.section === "planning") {
+        const body = { horizon_months: state.horizon, ...state.overrides };
+        if (state.department) body.department_id = state.department;
+        const f = await apiFetch(`${A}/workforce-planning/forecast`, { method: "POST", body: JSON.stringify(body) });
+        const plans = FILTER_ROLES.includes(role()) ? await apiFetch(`${A}/workforce-planning/plans`) : null;
+        root.innerHTML = tabs + planningView(f, plans);
+      } else {
+        const q = new URLSearchParams({ months: state.months });
+        if (state.department) q.set("department_id", state.department);
+        root.innerHTML = tabs + view(await apiFetch(`${A}/dashboard?${q}`));
+      }
     } catch (err) {
-      root.innerHTML = `<div class="card"><h3>People Analytics</h3><p class="alert-error">${esc(err.message)}</p>${HR_ROLES.includes(role()) ? `<button class="btn btn-primary btn-sm" data-an="sync">Sync data from Core HR &amp; Talent</button>` : ""}</div>`;
+      root.innerHTML = `${tabs}<div class="card"><h3>People Analytics</h3><p class="alert-error">${esc(err.message)}</p>${HR_ROLES.includes(role()) ? `<button class="btn btn-primary btn-sm" data-an="sync">Sync data from Core HR &amp; Talent</button>` : ""}</div>`;
     }
   }
 
@@ -190,6 +208,109 @@
     return html;
   }
 
+
+  // ------------------------------------------------------------------ 3.2.2 workforce planning
+  function multiLine(labels, series, { fmt, splitIndex, title }) {
+    const all = series.flatMap((s) => s.values).filter((v) => v !== null && v !== undefined);
+    if (!all.length) return `<p class="muted">No data.</p>`;
+    const W = 760, H = 260, L = 56, R = 96, T = 14, B = 28;
+    const iw = W - L - R, ih = H - T - B;
+    const pad = (Math.max(...all) - Math.min(...all)) * 0.12 || 1;
+    const lo = Math.max(0, Math.min(...all) - pad), hi = Math.max(...all) + pad;
+    const y = (v) => T + ih - ((v - lo) / (hi - lo)) * ih;
+    const step = iw / labels.length;
+    const x = (i) => L + step * i + step / 2;
+    let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">`;
+    [lo, (lo + hi) / 2, hi].forEach((t) => {
+      svg += `<line class="chart-grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text class="chart-axis" x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${esc(fmt(t))}</text>`;
+    });
+    const every = Math.ceil(labels.length / 8);
+    labels.forEach((p, i) => { if (i % every === 0 || i === labels.length - 1) svg += `<text class="chart-axis" x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(monthLabel(p))}</text>`; });
+    if (splitIndex !== undefined) {
+      const sx = (x(splitIndex) + x(splitIndex + 1)) / 2;
+      svg += `<line class="chart-today" x1="${sx}" x2="${sx}" y1="${T}" y2="${T + ih}"/><text class="chart-axis" x="${sx + 4}" y="${T + 10}">forecast →</text>`;
+    }
+    const ends = [];
+    series.forEach((s) => {
+      let d = "", started = false, last = null;
+      s.values.forEach((v, i) => {
+        if (v === null || v === undefined) { started = false; return; }
+        d += `${started ? "L" : "M"}${x(i)},${y(v)} `; started = true; last = [i, v];
+      });
+      svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" ${s.dashed ? 'stroke-dasharray="6 4"' : ""}/>`;
+      if (last) { svg += `<circle cx="${x(last[0])}" cy="${y(last[1])}" r="4" fill="${s.color}" stroke="#fff" stroke-width="2"/>`; ends.push({ y: y(last[1]), x: x(last[0]), text: `${s.name} ${fmt(last[1])}` }); }
+    });
+    ends.sort((a, b) => a.y - b.y).forEach((e, i, arr) => { if (i > 0 && e.y - arr[i - 1].y < 14) e.y = arr[i - 1].y + 14; });
+    ends.forEach((e) => { svg += `<text class="chart-label" x="${e.x + 8}" y="${e.y + 4}">${esc(e.text)}</text>`; });
+    svg += `<line class="chart-cross hidden" x1="0" x2="0" y1="${T}" y2="${T + ih}"/>`;
+    labels.forEach((p, i) => {
+      const parts = series.filter((s) => s.values[i] !== null && s.values[i] !== undefined).map((s) => `${s.name}: ${fmt(s.values[i])}`);
+      svg += `<rect class="chart-hit" x="${L + step * i}" y="${T}" width="${step}" height="${ih}" data-x="${x(i)}" data-tip="${esc(`${monthLabel(p)} · ${parts.join(" · ") || "no data"}`)}"/>`;
+    });
+    const legend = series.map((s) => `<span class="legend-item"><svg width="22" height="8"><line x1="1" x2="21" y1="4" y2="4" stroke="${s.color}" stroke-width="2" ${s.dashed ? 'stroke-dasharray="5 3"' : ""}/></svg>${esc(s.name)}</span>`).join("");
+    return `<div class="chart-legend">${legend}</div>${svg}</svg>`;
+  }
+
+  function planningView(f, plans) {
+    const s = f.summary, a = f.assumptions, acc = f.accuracy;
+    const deptOptions = (state.departments || []).map((x) => `<option value="${esc(x.id)}" ${x.id === state.department ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+    const source = (k) => (a.sources[k] || "").startsWith("user") ? "your input" : (a.sources[k] || "historical");
+    const inputs = ASSUMPTIONS.filter(([k]) => k in a).map(([k, label]) => `<label><span>${esc(label)}</span>
+      <input type="number" step="0.5" data-an-assume="${k}" value="${esc(state.overrides[k] ?? "")}" placeholder="${esc(a[k])} (${esc(source(k))})" /></label>`).join("");
+
+    let html = `<div class="card"><div class="card-header"><div><h3>3.2.2 Workforce Planning &amp; Forecasting</h3>
+      <p class="muted chart-sub">${esc(f.scope.level === "ORGANIZATION" ? "Whole organisation" : f.scope.department_name)} · next ${f.horizon_months} months from ${esc(f.as_of)}</p></div>
+      <div class="row-gap">
+        <select data-an-filter="horizon">${[6, 12, 18, 24].map((m) => `<option value="${m}" ${m === state.horizon ? "selected" : ""}>${m} months</option>`).join("")}</select>
+        ${FILTER_ROLES.includes(role()) ? `<select data-an-filter="department"><option value="">All departments</option>${deptOptions}</select>` : ""}
+      </div></div>
+      <p class="muted">Business objectives. Leave a field empty to use the value measured from the last 12 months (shown in grey). Demand grows ${esc(a.demand_growth_pct)}% a year: revenue growth net of productivity gains.</p>
+      <div class="form-grid">${inputs}</div>
+      <div class="row-gap"><button class="btn btn-primary btn-sm" data-an="forecast">Run forecast</button><button class="btn btn-outline btn-sm" data-an="reset">Reset to historical</button>
+      ${HR_ROLES.includes(role()) ? `<input id="plan-name" placeholder="Plan name, e.g. FY27 base case" /><button class="btn btn-outline btn-sm" data-an="save-plan">Save as plan</button>` : ""}</div></div>`;
+
+    const gap = s.gap_vs_status_quo_end;
+    let tiles = tile("Required headcount", num(s.required_headcount_end), `from ${num(s.current_headcount)} today`);
+    tiles += tile("Hires needed", num(s.total_planned_hires), `${num(s.avg_monthly_hires_needed, 1)} / month vs ${num(s.historical_monthly_hires, 1)} historical`);
+    tiles += tile("Gap at current pace", `${gap > 0 ? "+" : ""}${num(gap)}`, gap > 0 ? "more people needed than the current hiring pace delivers" : "current hiring pace covers demand");
+    tiles += tile("Expected leavers", num(s.total_expected_leavers), `${pct(a.annual_attrition_pct)} attrition / year`);
+    if (f.includes_cost) tiles += tile("Personnel cost", money(s.personnel_cost_total), s.personnel_cost_change_pct === null ? "over the horizon" : `next 12 months ${s.personnel_cost_change_pct >= 0 ? "+" : ""}${pct(s.personnel_cost_change_pct)} vs last 12`);
+    if (f.cost_suppressed) tiles += tile("Personnel cost", hidden, "department below privacy threshold");
+    tiles += tile("Capacity (final month)", s.capacity_hours_end === null ? "–" : `${num(s.capacity_hours_end)} h`, a.utilization_pct === null ? "" : `at ${pct(a.utilization_pct)} utilisation`);
+    tiles += tile("Model accuracy", acc.headcount_mape_pct === null ? "–" : `${pct(acc.headcount_mape_pct)} error`, acc.backtest_months ? `headcount MAPE, ${acc.backtest_months}-month backtest${acc.cost_mape_pct != null ? ` · cost ${pct(acc.cost_mape_pct)}` : ""}` : "not enough history");
+    html += `<div class="kpi-grid">${tiles}</div>`;
+
+    const labels = [...f.history.map((h) => h.period), ...f.forecast.map((r) => r.period)];
+    const n = f.history.length, lastActual = f.history[n - 1]?.headcount;
+    const pad = (arr) => [...Array(n - 1).fill(null), lastActual, ...arr];
+    html += `<div class="card"><h3>Headcount: demand vs. current pace</h3><p class="muted chart-sub">Actual month-end headcount, then the headcount the business objectives require and what the current attrition and hiring pace would deliver.</p>${multiLine(labels, [
+      { name: "Actual", color: SERIES.actual, values: [...f.history.map((h) => h.headcount), ...f.forecast.map(() => null)] },
+      { name: "Required", color: SERIES.required, values: pad(f.forecast.map((r) => r.required_headcount)) },
+      { name: "Current pace", color: SERIES.status_quo, dashed: true, values: pad(f.forecast.map((r) => r.status_quo_headcount)) },
+    ], { fmt: (v) => num(v), splitIndex: n - 1, title: "Headcount forecast" })}</div>`;
+
+    const charts = [chartCard("Hiring plan", "Hires per month to meet demand (replacements + growth)", f.forecast.map((r) => ({ period: r.period, value: r.planned_hires })), { type: "bar", fmt: (v) => num(v, 1) })];
+    if (f.includes_cost) charts.push(chartCard("Personnel cost forecast", "Planned headcount × cost per employee (Jan raise, Jun/Dec bonus)", f.forecast.map((r) => ({ period: r.period, value: r.personnel_cost })), { type: "bar", fmt: money }));
+    html += `<div class="two-col">${charts.join("")}</div>`;
+
+    const costCols = f.includes_cost;
+    html += `<div class="card"><h3>Monthly plan</h3><div class="table-wrap"><table><thead><tr><th>Month</th><th>Required</th><th>Planned</th><th>Current pace</th><th>Hires</th><th>Leavers</th><th>Capacity (h)</th>${costCols ? "<th>Personnel cost</th>" : ""}</tr></thead><tbody>${
+      f.forecast.map((r) => `<tr><td>${esc(monthLabel(r.period))}</td><td>${num(r.required_headcount, 1)}</td><td>${num(r.planned_headcount, 1)}</td><td>${num(r.status_quo_headcount, 1)}</td><td>${num(r.planned_hires, 1)}</td><td>${num(r.expected_leavers, 1)}</td><td>${num(r.capacity_hours)}</td>${costCols ? `<td>${money(r.personnel_cost)}</td>` : ""}</tr>`).join("")
+    }</tbody></table></div></div>`;
+
+    if (f.by_department.length) {
+      html += `<div class="card"><h3>By department</h3><div class="table-wrap"><table><thead><tr><th>Department</th><th>Today</th><th>Required</th><th>Current pace</th><th>Hires needed</th><th>Attrition / year</th>${costCols ? "<th>Personnel cost</th>" : ""}</tr></thead><tbody>${
+        f.by_department.map((d) => `<tr><td><strong>${esc(d.department_name)}</strong></td><td>${num(d.current_headcount)}</td><td>${num(d.required_headcount_end)}</td><td>${num(d.status_quo_headcount_end)}</td><td>${num(d.total_planned_hires)}</td><td>${pct(d.annual_attrition_pct)}${d.attrition_source.startsWith("organisation") ? ' <span class="muted" title="Department below privacy threshold: organisation rate used">(org)</span>' : ""}</td>${costCols ? `<td>${d.personnel_cost_total === null ? hidden : money(d.personnel_cost_total)}</td>` : ""}</tr>`).join("")
+      }</tbody></table></div></div>`;
+    }
+    if (plans) {
+      html += `<div class="card"><h3>Saved workforce plans</h3><div class="table-wrap"><table><thead><tr><th>Name</th><th>Scope</th><th>Horizon</th><th>Required</th><th>Hires</th>${costCols ? "<th>Cost</th>" : ""}<th>By</th><th>Saved</th></tr></thead><tbody>${
+        plans.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(p.department_id || "Organisation")}</td><td>${p.horizon_months} m</td><td>${num(p.summary.required_headcount_end)}</td><td>${num(p.summary.total_planned_hires)}</td>${costCols ? `<td>${money(p.summary.personnel_cost_total)}</td>` : ""}<td>${esc(p.created_by)}</td><td>${esc(p.created_at.slice(0, 10))}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">No saved plans yet.</td></tr>`
+      }</tbody></table></div></div>`;
+    }
+    return html;
+  }
+
   // ------------------------------------------------------------------ interaction
   const tooltip = document.createElement("div");
   tooltip.className = "chart-tooltip hidden";
@@ -213,12 +334,29 @@
     if (!f) return;
     if (f.dataset.anFilter === "months") state.months = Number(f.value);
     if (f.dataset.anFilter === "department") state.department = f.value;
+    if (f.dataset.anFilter === "horizon") state.horizon = Number(f.value);
     render();
   });
 
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-an]");
     if (!b || !document.getElementById("analytics-root")?.contains(b)) return;
+    if (b.dataset.an === "section") { state.section = b.dataset.key; return render(); }
+    if (b.dataset.an === "forecast" || b.dataset.an === "reset" || b.dataset.an === "save-plan") {
+      state.overrides = {};
+      if (b.dataset.an !== "reset") {
+        document.querySelectorAll("[data-an-assume]").forEach((i) => { if (i.value !== "") state.overrides[i.dataset.anAssume] = Number(i.value); });
+      }
+      if (b.dataset.an === "save-plan") {
+        const name = document.getElementById("plan-name")?.value.trim();
+        if (!name) { showToast("Give the plan a name first."); return; }
+        const body = { name, horizon_months: state.horizon, ...state.overrides };
+        if (state.department) body.department_id = state.department;
+        try { await apiFetch(`${A}/workforce-planning/plans`, { method: "POST", body: JSON.stringify(body) }); showToast(`Workforce plan "${name}" saved.`); }
+        catch (err) { showToast(`Error: ${err.message}`); }
+      }
+      return render();
+    }
     if (b.dataset.an === "sync") {
       b.disabled = true;
       try {

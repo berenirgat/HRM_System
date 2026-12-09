@@ -151,3 +151,19 @@ class SyncRun(AnalyticsBase):
     status = Column(String(16), nullable=False, default="RUNNING")  # COMPLETED / PARTIAL / FAILED
     triggered_by = Column(String(80), nullable=False)
     details_json = Column(Text, nullable=True)
+
+
+class WorkforcePlan(AnalyticsBase):
+    """A saved workforce forecast (3.2.2): the assumptions HR chose and the resulting plan summary."""
+
+    __tablename__ = "workforce_plans"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    name = Column(String(120), nullable=False)
+    department_id = Column(String(36), nullable=True)
+    horizon_months = Column(Integer, nullable=False)
+    as_of = Column(String(10), nullable=False)
+    assumptions_json = Column(Text, nullable=False)
+    summary_json = Column(Text, nullable=False)
+    created_by = Column(String(80), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=_utcnow)

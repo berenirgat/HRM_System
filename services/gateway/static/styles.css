@@ -220,3 +220,11 @@ th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: u
 .insight-warning .insight-badge { background: #fef3c7; color: #92400e; }
 .insight-info .insight-badge { background: #e0f2fe; color: #075985; }
 select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: inherit; font-size: 0.85rem; }
+.section-tabs { margin-bottom: 14px; }
+.chart-today { stroke: #94a3b8; stroke-width: 1; stroke-dasharray: 2 3; }
+.chart-label { fill: var(--ink); font-size: 11px; font-weight: 600; }
+.chart-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.8rem; color: var(--ink); margin-bottom: 4px; }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.form-grid label span { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+.form-grid input, #plan-name { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.85rem; width: 100%; }
+#plan-name { width: 220px; }

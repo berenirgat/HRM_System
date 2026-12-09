@@ -1,6 +1,6 @@
 # NexusHRM — Enterprise HRM System (CS411 Project #2)
 
-**NexusHRM** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). This repository implements **Module 1: Core HR & Workforce Administration**, **Module 2: Talent Acquisition & Development** and **Module 3: People Analytics & Workforce Intelligence** (3.2.1 HR Analytics Dashboard so far) alongside the shared platform capabilities (API Gateway, Identity Management with TOTP MFA, Event Bus, Append-Only Audit Log, and External Adapters) and the module boundary for Module 4.
+**NexusHRM** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). This repository implements **Module 1: Core HR & Workforce Administration**, **Module 2: Talent Acquisition & Development** and **Module 3: People Analytics & Workforce Intelligence** (3.2.1 HR Analytics Dashboard and 3.2.2 Workforce Planning & Forecasting so far) alongside the shared platform capabilities (API Gateway, Identity Management with TOTP MFA, Event Bus, Append-Only Audit Log, and External Adapters) and the module boundary for Module 4.
 
 ## Repository Structure
 
@@ -70,6 +70,7 @@ All functional and quality-attribute verification tests are located in `tests/`:
 - `tests/test_analytics_functional.py`: 3.2.1 indicator formulas on hand-made data, dashboard API, live events and REST sync
 - `tests/test_analytics_security_privacy.py`: Analytics SEC-01/02/07/09, PRI-02/03 small-cell suppression, PRI-06/07/08 minimized store
 - `tests/test_analytics_events_reliability.py`: Analytics Table 2 consumers, REL-08 partial sync, REL-09 replays, PER-01/06
+- `tests/test_analytics_forecasting.py`: 3.2.2 forecasting model on hand-made inputs, objectives, saved plans, manager/small-department privacy, PER-01/06
 
 Run with:
 ```bash
