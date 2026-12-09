@@ -11,6 +11,7 @@ turnover; absence peaks in winter; salaries are raised every January and bonuses
 
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -62,10 +63,10 @@ class DeptProfile:
 
 
 PROFILES: dict[str, DeptProfile] = {
-    "dept-exec": DeptProfile(6, 0.000, 0.005, (140_000, 220_000), 0.015, 0.05, (None,), ("ONSITE", "HYBRID"), (6, 15)),
-    "dept-hr": DeptProfile(12, 0.003, 0.008, (60_000, 110_000), 0.020, 0.02, ("pos-hr-dir", None), ("HYBRID", "ONSITE"), (15, 40)),
-    "dept-eng": DeptProfile(66, 0.012, 0.015, (70_000, 160_000), 0.026, 0.06, ("pos-swe", "pos-jr-swe", "pos-eng-mgr"), ("REMOTE", "HYBRID", "FLEX_HOURS"), (20, 60)),
-    "dept-fin": DeptProfile(16, 0.003, 0.009, (65_000, 120_000), 0.023, 0.04, ("pos-pay-lead", None), ("ONSITE", "HYBRID"), (10, 30)),
+    "dept-exec": DeptProfile(6, 0.000, 0.004, (140_000, 220_000), 0.015, 0.05, (None,), ("ONSITE", "HYBRID"), (6, 15)),
+    "dept-hr": DeptProfile(12, 0.003, 0.0065, (60_000, 110_000), 0.020, 0.02, ("pos-hr-dir", None), ("HYBRID", "ONSITE"), (15, 40)),
+    "dept-eng": DeptProfile(66, 0.012, 0.012, (70_000, 160_000), 0.026, 0.06, ("pos-swe", "pos-jr-swe", "pos-eng-mgr"), ("REMOTE", "HYBRID", "FLEX_HOURS"), (20, 60)),
+    "dept-fin": DeptProfile(16, 0.003, 0.007, (65_000, 120_000), 0.023, 0.04, ("pos-pay-lead", None), ("ONSITE", "HYBRID"), (10, 30)),
 }
 
 
@@ -110,17 +111,13 @@ def _new_employee(rng: random.Random, seq: int, dept_id: str, hire_date: date, r
 
 
 def _separation_probability(emp: SimEmployee, profile: DeptProfile, on: date) -> float:
+    """Monthly exit hazard: higher in the first year, for pay low in its band and for weaker performers."""
     tenure_months = (on - emp.hire_date).days / 30.4
     p = profile.separation_rate
-    if tenure_months < 12:
-        p *= 1.8
-    if emp.band_position < 0.3:
-        p *= 1.6
-    if emp.performance < 3.0:
-        p *= 1.5
-    if emp.performance >= 4.2:
-        p *= 0.7
-    return p
+    p *= math.exp(1.1 if tenure_months < 12 else 0.0)
+    p *= math.exp(-2.0 * (emp.band_position - 0.5))
+    p *= math.exp(-1.0 * (emp.performance - 3.4))
+    return min(p, 0.5)
 
 
 def seed_baseline(db: Session, today: date | None = None, seed: int = 2026) -> None:

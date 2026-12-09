@@ -14,7 +14,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, Float, Integer, LargeBinary, String, Text, UniqueConstraint
 
 from services.analytics.persistence.database import AnalyticsBase
 
@@ -167,3 +167,22 @@ class WorkforcePlan(AnalyticsBase):
     summary_json = Column(Text, nullable=False)
     created_by = Column(String(80), nullable=False)
     created_at = Column(DateTime, nullable=False, default=_utcnow)
+
+
+class AttritionModelRecord(AnalyticsBase):
+    """A trained attrition model (3.2.3) with its evaluation; only one is active at a time."""
+
+    __tablename__ = "attrition_models"
+
+    id = Column(String(36), primary_key=True, default=_uuid)
+    trained_at = Column(DateTime, nullable=False, default=_utcnow)
+    trained_by = Column(String(80), nullable=False)
+    algorithm = Column(String(40), nullable=False)
+    horizon_months = Column(Integer, nullable=False)
+    training_rows = Column(Integer, nullable=False)
+    positives = Column(Integer, nullable=False)
+    base_rate = Column(Float, nullable=False)
+    metrics_json = Column(Text, nullable=False)
+    coefficients_json = Column(Text, nullable=False)
+    model_blob = Column(LargeBinary, nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True)

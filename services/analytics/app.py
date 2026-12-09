@@ -14,6 +14,7 @@ from platform_shared.cache import TTLCache
 from platform_shared.config import get_settings
 from platform_shared.event_bus import EventBus, get_event_bus
 from platform_shared.security import Role
+from services.analytics.api.attrition import router as attrition_router
 from services.analytics.api.dashboard import router as dashboard_router
 from services.analytics.api.dependencies import require_roles
 from services.analytics.api.planning import router as planning_router
@@ -99,6 +100,7 @@ def create_analytics_app(
 
     app.include_router(dashboard_router)
     app.include_router(planning_router)
+    app.include_router(attrition_router)
     return app
 
 

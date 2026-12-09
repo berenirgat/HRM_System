@@ -6,14 +6,15 @@ Run everything with `pytest -v`.
 | Report ID | Analytics implementation | Verified by |
 |---|---|---|
 | SEC-01/02 | `require_roles` on every router; per-role indicator matrix and manager department scope in `domain/access.py` | `test_sec01_02_dashboard_requires_authentication_and_an_analytics_role`, `test_sec02_pri02_manager_sees_only_own_department_and_no_labour_cost`, `test_sec02_payroll_admin_sees_headcount_and_labour_cost_only` |
-| SEC-07 | Every sync and saved workforce plan written to the hash-chained audit log | `test_sec07_sync_is_written_to_the_tamper_evident_audit_log`, `test_3_2_2_plans_are_saved_audited_and_listed` |
+| SEC-02 (3.2.3) | Individual attrition scores and the model card are HR-only; managers get their own team's aggregate | `test_sec02_attrition_role_rules` |
+| SEC-07 | Every sync, saved workforce plan, attrition risk view and model retrain written to the hash-chained audit log | `test_sec07_sync_is_written_to_the_tamper_evident_audit_log`, `test_3_2_2_plans_are_saved_audited_and_listed`, `test_3_2_3_risk_list_is_sorted_explained_and_audited`, `test_3_2_3_retrain_replaces_the_active_model_and_is_audited` |
 | SEC-08 | Gateway rate limit applies to `/api/analytics/*` | shared gateway middleware (`services/gateway/app.py`) |
 | SEC-09 | Analytics validates the JWT itself | `test_sec09_analytics_service_verifies_tokens_without_the_gateway` |
-| PRI-02/03 | Small-cell suppression: segments under the k threshold show counts only; small departments get no cost forecast; managers never see costs | `test_pri02_03_small_segments_are_suppressed`, `test_pri02_03_small_department_gets_no_cost_and_borrows_the_company_attrition`, `test_sec02_pri02_manager_forecasts_own_department_without_cost` |
+| PRI-02/03 | Small-cell suppression: segments under the k threshold show counts only; small departments get no cost forecast; managers never see costs | `test_pri02_03_small_segments_are_suppressed`, `test_pri02_03_small_department_gets_no_cost_and_borrows_the_company_attrition`, `test_sec02_pri02_manager_forecasts_own_department_without_cost`, `test_pri02_small_teams_get_no_attrition_figures` |
 | PRI-06 | Own `analytics.db`; no imports of other services; Core HR and Talent reached only via REST | `test_pri06_analytics_never_imports_other_services` |
-| PRI-07/08 | Store has no personal identifier columns; the sync drops names, contacts, IDs and IBANs before saving | `test_pri07_08_analytics_store_holds_no_personal_identifiers` |
-| PER-01 | p95 of uncached dashboard and forecast requests | `test_per01_dashboard_p95_under_300ms_without_cache`, `test_per01_forecast_p95_under_300ms_without_cache` |
-| PER-06 | Dashboard and forecasts cached per scope/inputs, cleared by events and syncs | `test_per06_dashboard_is_cached_and_invalidated_by_new_events`, `test_per06_forecast_is_cached_and_invalidated_by_events` |
+| PRI-07/08 | Store has no personal identifier columns; the sync drops names, contacts, IDs and IBANs before saving | `test_pri07_08_analytics_store_holds_no_personal_identifiers`, `test_pri_risk_output_carries_no_personal_identifiers` |
+| PER-01 | p95 of uncached dashboard, forecast and attrition summary requests | `test_per01_dashboard_p95_under_300ms_without_cache`, `test_per01_forecast_p95_under_300ms_without_cache`, `test_per01_attrition_summary_p95_under_300ms` |
+| PER-06 | Dashboard, forecasts and attrition scores cached per scope/inputs, cleared by events and syncs | `test_rel_scores_are_cached_and_a_sync_invalidates_them`, `test_per06_dashboard_is_cached_and_invalidated_by_new_events`, `test_per06_forecast_is_cached_and_invalidated_by_events` |
 | REL-08 | Core HR outage gives a `PARTIAL` sync; Talent still syncs; dashboard keeps serving | `test_rel08_core_hr_outage_gives_a_partial_sync_and_the_dashboard_keeps_working` |
 | REL-09 | Replayed events skipped by the bus and by the persisted `processed_events` | `test_rel09_replayed_event_is_processed_once_even_by_a_fresh_consumer` |
 | MOD-01/02 | Separate service, documented REST and event interfaces | `docs/api_contracts.md`, `docs/event_contracts.md` |
@@ -24,6 +25,7 @@ Run everything with `pytest -v`.
 | Uses View | Analytics calls Core HR (`/org/departments`, `/employees`, `/attendance`, `/leave/requests`, `/payroll/runs`) and Talent (`/recruitment/requisitions`, `.../applications`) | `test_3_2_1_sync_loads_live_core_hr_and_talent_state` |
 | 3.2.1 | Headcount, turnover, absenteeism, recruitment, labour cost, productivity; formulas checked on hand-made data | `tests/test_analytics_functional.py` |
 | 3.2.2 | Demand/supply/hiring/capacity/cost forecast from business objectives and history, 6-month backtest, saved plans | `tests/test_analytics_forecasting.py` |
+| 3.2.3 | Point-in-time features and labels, out-of-time benchmark of three scikit-learn models, explained risk list with retention actions, model card, retraining | `tests/test_analytics_attrition.py` |
 
 ## Data note
 Core HR holds only five live demo employees, too few for trends, forecasting (3.2.2) or the attrition model (3.2.3). The analytics store is

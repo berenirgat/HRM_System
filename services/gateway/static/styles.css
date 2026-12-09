@@ -228,3 +228,15 @@ select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
 .form-grid label span { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
 .form-grid input, #plan-name { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.85rem; width: 100%; }
 #plan-name { width: 220px; }
+.risk-badge { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.risk-high { background: #fee2e2; color: #991b1b; }
+.risk-medium { background: #fef3c7; color: #92400e; }
+.risk-low { background: #f1f5f9; color: #475569; }
+.weights { display: flex; flex-direction: column; gap: 6px; }
+.weight-row { display: grid; grid-template-columns: 180px 1fr 90px; gap: 10px; align-items: center; font-size: 0.82rem; }
+.weight-label { text-align: right; color: var(--ink); }
+.weight-track { position: relative; height: 12px; background: linear-gradient(to right, transparent calc(50% - 1px), #cbd5e1 calc(50% - 1px), #cbd5e1 calc(50% + 1px), transparent calc(50% + 1px)); }
+.weight-bar { position: absolute; top: 1px; height: 10px; border-radius: 3px; }
+.weight-up { background: #f47230; }
+.weight-down { background: #257de0; }
+.weight-value { color: var(--muted); font-size: 0.75rem; }

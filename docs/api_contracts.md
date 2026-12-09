@@ -124,3 +124,23 @@ labour cost = gross + employer contributions; utilisation = hours worked / (sche
 Model (`services/analytics/domain/forecasting.py`): demand = today's headcount × ((1 + revenue growth) / (1 + productivity gain))^(months/12);
 supply = headcount × (1 − monthly attrition) + historical monthly hires; hires = what closes the gap after leavers; cost = planned headcount ×
 current cost per employee × payroll seasonality × (1 + salary increase) per January; capacity = headcount × working days × 8 h × utilisation.
+
+### 3.2.3 Employee Retention & Attrition Prediction
+- `GET /api/analytics/attrition/summary?department_id=&as_of=` (HR, System Admin, Manager) — expected voluntary leavers in the next 6 months,
+  expected exit rate, HIGH/MEDIUM/LOW counts, the most common risk drivers with a retention action, and a per-department breakdown (HR only).
+  Managers get their own department, aggregated only. Scopes or departments under the k threshold return `suppressed: true` and counts only.
+- `GET /api/analytics/attrition/risk?department_id=&risk_level=HIGH|MEDIUM|LOW&limit=50&as_of=` (HR only) — individual scores, highest first,
+  each with its top factors (log-odds push against an average employee) and suggested actions. Pseudonymous IDs only; every call is
+  audited as `ATTRITION_RISK_VIEWED` (`SEC-07`).
+- `GET /api/analytics/attrition/model` (HR) — model card: target, features, weights, out-of-time evaluation, algorithm benchmark, exclusions.
+- `POST /api/analytics/attrition/model/train` (HR) — retrain on the current store (e.g. after a sync); `201` with the new model card,
+  audited as `ATTRITION_MODEL_TRAINED`. Too little history gives `422`. The first request trains automatically if no model exists.
+
+Model (`services/analytics/domain/attrition_features.py`, `attrition_model.py`; scikit-learn): one training row per employee per quarter end
+with a full observed horizon; label = voluntary exit within 6 months (involuntary exits are left out of that snapshot). Features, all
+computed as of the snapshot date: tenure (months, log, first year), pay against the department median (deflated by the yearly payroll
+index), latest rating, rating change, has-rating, team overtime share and absence rate, department, work arrangement. No names, age,
+gender, nationality or other protected attributes. The last two snapshots are held out (out-of-time); logistic regression, random forest
+and gradient boosting are benchmarked on them (ROC AUC, average precision, Brier, recall and lift in the top 20%). Logistic regression is
+deployed because its weights explain every score. Risk levels: HIGH ≥ 2.5 × historical rate, MEDIUM ≥ 1.5 ×. A factor is shown as a reason
+only when its value points the risky way (e.g. pay below the median, a falling rating).

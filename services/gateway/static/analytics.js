@@ -1,11 +1,14 @@
-// Module 3 portal: People Analytics & Workforce Intelligence (3.2.1 Dashboard, 3.2.2 Workforce Planning).
+// Module 3 portal: People Analytics & Workforce Intelligence (3.2.1 Dashboard, 3.2.2 Workforce Planning, 3.2.3 Attrition).
 // Self-contained like talent.js; relies on authState/apiFetch/showToast from app.js.
 (function () {
   const A = "/api/analytics";
   const HR_ROLES = ["HR_ADMIN", "SYSTEM_ADMIN"];
   const FILTER_ROLES = ["HR_ADMIN", "SYSTEM_ADMIN", "PAYROLL_ADMIN"];
+  let renderSeq = 0;
   const state = { section: "dashboard", months: 12, department: "", departments: null, horizon: 12, overrides: {} };
-  const SECTIONS = [["dashboard", "3.2.1 HR Analytics Dashboard"], ["planning", "3.2.2 Workforce Planning"]];
+  const SECTIONS = [["dashboard", "3.2.1 HR Analytics Dashboard"], ["planning", "3.2.2 Workforce Planning"], ["attrition", "3.2.3 Attrition Risk"]];
+  const ATTRITION_ROLES = [...HR_ROLES, "MANAGER"];
+  Object.assign(state, { riskLevel: "", riskDept: "", names: null });
   const ASSUMPTIONS = [
     ["revenue_growth_pct", "Revenue growth / year (%)"],
     ["productivity_gain_pct", "Productivity gain / year (%)"],
@@ -101,22 +104,28 @@
     }
     const tabs = `<div class="row-gap section-tabs">${SECTIONS.map(([key, label]) => `<button class="btn btn-sm ${key === state.section ? "btn-primary" : "btn-outline"}" data-an="section" data-key="${key}">${esc(label)}</button>`).join("")}</div>`;
     root.innerHTML = `${tabs}<div class="card"><p class="muted">Loading workforce indicators…</p></div>`;
+    const seq = ++renderSeq; // a slower, older render must not overwrite the screen the user switched to
+    let html;
     try {
       if (FILTER_ROLES.includes(role()) && !state.departments) state.departments = await apiFetch(`${A}/dashboard/departments`);
-      if (state.section === "planning") {
+      if (state.section === "attrition") {
+        if (!ATTRITION_ROLES.includes(role())) throw new Error("Attrition analytics are available to HR and managers.");
+        html = tabs + await attritionView();
+      } else if (state.section === "planning") {
         const body = { horizon_months: state.horizon, ...state.overrides };
         if (state.department) body.department_id = state.department;
         const f = await apiFetch(`${A}/workforce-planning/forecast`, { method: "POST", body: JSON.stringify(body) });
         const plans = FILTER_ROLES.includes(role()) ? await apiFetch(`${A}/workforce-planning/plans`) : null;
-        root.innerHTML = tabs + planningView(f, plans);
+        html = tabs + planningView(f, plans);
       } else {
         const q = new URLSearchParams({ months: state.months });
         if (state.department) q.set("department_id", state.department);
-        root.innerHTML = tabs + view(await apiFetch(`${A}/dashboard?${q}`));
+        html = tabs + view(await apiFetch(`${A}/dashboard?${q}`));
       }
     } catch (err) {
-      root.innerHTML = `${tabs}<div class="card"><h3>People Analytics</h3><p class="alert-error">${esc(err.message)}</p>${HR_ROLES.includes(role()) ? `<button class="btn btn-primary btn-sm" data-an="sync">Sync data from Core HR &amp; Talent</button>` : ""}</div>`;
+      html = `${tabs}<div class="card"><h3>People Analytics</h3><p class="alert-error">${esc(err.message)}</p>${HR_ROLES.includes(role()) ? `<button class="btn btn-primary btn-sm" data-an="sync">Sync data from Core HR &amp; Talent</button>` : ""}</div>`;
     }
+    if (seq === renderSeq) root.innerHTML = html;
   }
 
   function view(d) {
@@ -311,6 +320,87 @@
     return html;
   }
 
+  // ------------------------------------------------------------------ 3.2.3 attrition risk
+  const LEVEL_LABEL = { HIGH: "High", MEDIUM: "Medium", LOW: "Low" };
+  const levelBadge = (lvl) => `<span class="risk-badge risk-${esc(lvl.toLowerCase())}">${lvl === "HIGH" ? "▲" : lvl === "MEDIUM" ? "●" : "▽"} ${esc(LEVEL_LABEL[lvl])}</span>`;
+  const FACTOR_NAME = {
+    tenure_months: "Short tenure", salary_ratio: "Pay below peers", last_rating: "Low rating", has_rating: "No review yet",
+    rating_change: "Rating trend", dept_overtime_share: "Team overtime", dept_absence_rate: "Team absence",
+    department_id: "Department", work_arrangement: "Work arrangement", log_tenure: "Tenure (log)", first_year: "First year",
+  };
+
+  async function employeeNames() {
+    if (state.names) return state.names;
+    state.names = {};
+    try { (await apiFetch("/api/core-hr/employees")).forEach((e) => { state.names[e.id] = `${e.first_name} ${e.last_name}`; }); } catch (_) { /* names are optional */ }
+    return state.names;
+  }
+
+  function weightsChart(weights) {
+    const rows = weights.filter((w) => Math.abs(w.weight) >= 0.05).slice(0, 10);
+    const max = Math.max(...rows.map((w) => Math.abs(w.weight)), 0.01);
+    return `<div class="weights">${rows.map((w) => {
+      const label = `${FACTOR_NAME[w.feature] || w.feature}${w.category ? `: ${w.category}` : ""}`;
+      const width = (Math.abs(w.weight) / max) * 48;
+      const up = w.weight > 0;
+      return `<div class="weight-row" title="${esc(label)}: ${w.weight}"><span class="weight-label">${esc(label)}</span><span class="weight-track"><span class="weight-bar ${up ? "weight-up" : "weight-down"}" style="width:${width}%;${up ? "left:50%" : `left:${50 - width}%`}"></span></span><span class="weight-value">${up ? "raises" : "lowers"} risk</span></div>`;
+    }).join("")}</div>`;
+  }
+
+  async function attritionView() {
+    const hr = HR_ROLES.includes(role());
+    const q = new URLSearchParams(); if (state.riskDept) q.set("department_id", state.riskDept);
+    const s = await apiFetch(`${A}/attrition/summary?${q}`);
+    let html = `<div class="card"><div class="card-header"><div><h3>3.2.3 Employee Retention &amp; Attrition Prediction</h3>
+      <p class="muted chart-sub">${esc(s.scope.level === "ORGANIZATION" ? "Whole organisation" : s.scope.department_name)} · voluntary exits in the next ${s.horizon_months} months · model ${esc(s.model.algorithm.replace("_", " "))}, out-of-time ROC AUC ${esc(s.model.test_roc_auc)}</p></div>
+      ${hr ? `<div class="row-gap"><select data-an-filter="riskDept"><option value="">All departments</option>${(state.departments || []).map((x) => `<option value="${esc(x.id)}" ${x.id === state.riskDept ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
+      <button class="btn btn-outline btn-sm" data-an="retrain">Retrain model</button></div>` : ""}</div>
+      <p class="hint-banner">${esc(s.disclaimer)}</p></div>`;
+
+    if (s.suppressed) return html + `<div class="card"><p class="muted">Your team has ${s.employees} people, below the privacy threshold, so no attrition figures are shown.</p></div>`;
+    html += `<div class="kpi-grid">${[
+      tile("Expected voluntary leavers", num(s.expected_voluntary_leavers, 1), `of ${num(s.employees)} employees · next ${s.horizon_months} months`),
+      tile("Expected exit rate", pct(s.expected_exit_rate_pct), "sum of individual probabilities"),
+      tile("High risk", num(s.risk_levels.HIGH), "employees"),
+      tile("Medium risk", num(s.risk_levels.MEDIUM), "employees"),
+      tile("Low risk", num(s.risk_levels.LOW), "employees"),
+    ].join("")}</div>`;
+
+    html += `<div class="card"><h3>What drives the risk</h3><p class="muted chart-sub">Most frequent reasons among medium- and high-risk employees, with the suggested retention action.</p>${
+      s.top_drivers.length ? `<div class="table-wrap"><table><thead><tr><th>Driver</th><th>Employees</th><th>Suggested action</th></tr></thead><tbody>${
+        s.top_drivers.map((d) => `<tr><td><strong>${esc(FACTOR_NAME[d.factor] || d.factor)}</strong></td><td>${num(d.employees)}</td><td>${esc(d.action)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">No employee is above the low-risk level.</p>`
+    }</div>`;
+
+    if (s.by_department.length) {
+      html += `<div class="card"><h3>By department</h3><div class="table-wrap"><table><thead><tr><th>Department</th><th>Employees</th><th>Expected leavers</th><th>Expected exit rate</th><th>High risk</th></tr></thead><tbody>${
+        s.by_department.map((d) => `<tr><td><strong>${esc(d.department_name)}</strong></td><td>${num(d.employees)}</td><td>${d.suppressed ? hidden : num(d.expected_voluntary_leavers, 1)}</td><td>${d.suppressed ? hidden : pct(d.expected_exit_rate_pct)}</td><td>${d.suppressed ? hidden : num(d.high_risk)}</td></tr>`).join("")}</tbody></table></div></div>`;
+    }
+    if (!hr) return html + `<div class="card"><p class="muted">Individual scores are visible to HR only. Use the drivers above to plan team-level retention actions.</p></div>`;
+
+    const rq = new URLSearchParams({ limit: 25 }); if (state.riskDept) rq.set("department_id", state.riskDept); if (state.riskLevel) rq.set("risk_level", state.riskLevel);
+    const [risk, names, card] = await Promise.all([apiFetch(`${A}/attrition/risk?${rq}`), employeeNames(), apiFetch(`${A}/attrition/model`)]);
+    html += `<div class="card"><div class="card-header"><div><h3>Employees to talk to</h3><p class="muted chart-sub">Highest scores first (${num(risk.employees.length)} of ${num(risk.total_matching)}). Each view is recorded in the audit log.</p></div>
+      <select data-an-filter="riskLevel"><option value="">All risk levels</option>${["HIGH", "MEDIUM", "LOW"].map((l) => `<option value="${l}" ${l === state.riskLevel ? "selected" : ""}>${LEVEL_LABEL[l]}</option>`).join("")}</select></div>
+      <div class="table-wrap"><table><thead><tr><th>Employee</th><th>Department</th><th>Risk</th><th>Why</th><th>Suggested actions</th></tr></thead><tbody>${
+        risk.employees.map((e) => `<tr><td><strong>${esc(names[e.employee_id] || e.employee_id)}</strong>${e.source === "SYNTHETIC_BASELINE" ? '<br><span class="muted">baseline record</span>' : ""}</td><td>${esc(e.department_name)}</td>
+          <td>${levelBadge(e.risk_level)}<br><span class="muted">${pct(e.risk_score * 100)} chance</span></td>
+          <td><ul class="clean-list">${e.top_factors.map((f) => `<li>${esc(f.description)}</li>`).join("") || '<li class="muted">No single strong factor</li>'}</ul></td>
+          <td><ul class="clean-list">${e.recommended_actions.map((a) => `<li>${esc(a)}</li>`).join("")}</ul></td></tr>`).join("") || `<tr><td colspan="5" class="muted">No employees match.</td></tr>`
+      }</tbody></table></div></div>`;
+
+    const bench = Object.entries(card.benchmark);
+    html += `<div class="two-col"><div class="card"><h3>Model card</h3><ul class="clean-list">
+      <li><strong>Target:</strong> ${esc(card.target)}</li><li><strong>Trained:</strong> ${esc(card.trained_at.slice(0, 16).replace("T", " "))} by ${esc(card.trained_by)} on ${num(card.training_rows)} snapshots (${num(card.training_exits)} exits)</li>
+      <li><strong>Evaluation:</strong> ${esc(card.evaluation.method)}; test ${num(card.evaluation.test_rows)} rows, ${num(card.evaluation.test_positives)} exits</li>
+      <li><strong>Risk levels:</strong> high ${esc(card.risk_levels.high)}; medium ${esc(card.risk_levels.medium)}</li>
+      <li><strong>Data not used:</strong> ${esc(card.excluded_data)}</li></ul>
+      <div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>ROC AUC</th><th>Avg precision</th><th>Leavers caught in top 20%</th><th>Brier</th></tr></thead><tbody>${
+        bench.map(([name, m]) => `<tr><td>${name === card.deployed_algorithm ? "<strong>" : ""}${esc(name.replace("_", " "))}${name === card.deployed_algorithm ? " (deployed)</strong>" : ""}</td><td>${esc(m.roc_auc)}</td><td>${esc(m.average_precision)}</td><td>${m.recall_top_20pct === null ? "–" : pct(m.recall_top_20pct * 100, 0)}</td><td>${esc(m.brier)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="muted">${esc(card.selection_rationale)}</p></div>
+      <div class="card"><h3>What the model learned</h3><p class="muted chart-sub">Standardised weights of the deployed model: bars right of centre raise the risk, bars left of it lower it.</p>${weightsChart(card.weights)}</div></div>`;
+    return html;
+  }
+
   // ------------------------------------------------------------------ interaction
   const tooltip = document.createElement("div");
   tooltip.className = "chart-tooltip hidden";
@@ -335,6 +425,8 @@
     if (f.dataset.anFilter === "months") state.months = Number(f.value);
     if (f.dataset.anFilter === "department") state.department = f.value;
     if (f.dataset.anFilter === "horizon") state.horizon = Number(f.value);
+    if (f.dataset.anFilter === "riskLevel") state.riskLevel = f.value;
+    if (f.dataset.anFilter === "riskDept") state.riskDept = f.value;
     render();
   });
 
@@ -342,6 +434,12 @@
     const b = e.target.closest("[data-an]");
     if (!b || !document.getElementById("analytics-root")?.contains(b)) return;
     if (b.dataset.an === "section") { state.section = b.dataset.key; return render(); }
+    if (b.dataset.an === "retrain") {
+      b.disabled = true;
+      try { const m = await apiFetch(`${A}/attrition/model/train`, { method: "POST" }); showToast(`Model retrained: out-of-time ROC AUC ${m.benchmark[m.deployed_algorithm].roc_auc}.`); }
+      catch (err) { showToast(`Error: ${err.message}`); }
+      return render();
+    }
     if (b.dataset.an === "forecast" || b.dataset.an === "reset" || b.dataset.an === "save-plan") {
       state.overrides = {};
       if (b.dataset.an !== "reset") {
