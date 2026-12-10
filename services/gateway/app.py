@@ -1,5 +1,5 @@
 """API Gateway: enforces rate limits (SEC-08), early token validation (Relaxed Layered),
-and routes requests to Identity, Core HR, Talent and Analytics services.
+and routes requests to Identity and the four HRM services.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ def create_gateway_app(
     core_hr_app: FastAPI | None = None,
     talent_app: FastAPI | None = None,
     analytics_app: FastAPI | None = None,
+    ai_workflow_app: FastAPI | None = None,
     rate_limit_requests: int | None = None,
     rate_limit_window_seconds: int | None = None,
 ) -> FastAPI:
@@ -57,6 +58,10 @@ def create_gateway_app(
             if analytics_app is not None:
                 return httpx.AsyncClient(transport=httpx.ASGITransport(app=analytics_app), base_url="http://analytics.local"), ""
             return httpx.AsyncClient(base_url=settings.analytics_service_url), ""
+        if target == "ai_workflow":
+            if ai_workflow_app is not None:
+                return httpx.AsyncClient(transport=httpx.ASGITransport(app=ai_workflow_app), base_url="http://ai-workflow.local"), ""
+            return httpx.AsyncClient(base_url=settings.ai_workflow_service_url), ""
         if core_hr_app is not None:
             return httpx.AsyncClient(transport=httpx.ASGITransport(app=core_hr_app), base_url="http://core-hr.local"), ""
         return httpx.AsyncClient(base_url=settings.core_hr_service_url), ""
@@ -111,7 +116,7 @@ def create_gateway_app(
         async with client:
             # Relaxed Layered Architecture exception (Section 4.1.2):
             # Gateway validates token via Identity Management before forwarding to Core HR.
-            if target in {"core_hr", "talent", "analytics"}:
+            if target != "identity":
                 auth_header = request.headers.get("authorization", "")
                 if not auth_header.startswith("Bearer "):
                     return JSONResponse(status_code=401, content={"detail": "Gateway: missing Bearer token."})
@@ -148,6 +153,10 @@ def create_gateway_app(
     @app.api_route("/api/analytics/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
     async def proxy_analytics(path: str, request: Request) -> Response:
         return await _forward(request, "analytics", f"/{path}")
+
+    @app.api_route("/api/ai-workflow/{path:path}", methods=["GET", "POST"])
+    async def proxy_ai_workflow(path: str, request: Request) -> Response:
+        return await _forward(request, "ai_workflow", f"/{path}")
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

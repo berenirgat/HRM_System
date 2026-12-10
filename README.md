@@ -1,6 +1,6 @@
 # NexusHRM — Enterprise HRM System (CS411 Project #2)
 
-**NexusHRM** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). This repository implements **Module 1: Core HR & Workforce Administration**, **Module 2: Talent Acquisition & Development** and **Module 3: People Analytics & Workforce Intelligence** (3.2.1 HR Analytics Dashboard, 3.2.2 Workforce Planning & Forecasting, 3.2.3 Employee Retention & Attrition Prediction, 3.2.4 Skills & Talent Intelligence and 3.2.5 Scenario Analysis & Decision Support) alongside the shared platform capabilities (API Gateway, Identity Management with TOTP MFA, Event Bus, Append-Only Audit Log, and External Adapters) and the module boundary for Module 4.
+**NexusHRM** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). It includes Core HR, Talent Management, People Analytics, and AI & Workflow, with shared identity, event delivery, auditing, and external adapters.
 
 ## Repository Structure
 
@@ -28,7 +28,7 @@ HRM_System/
 │   │   ├── persistence/      # Analytics fact tables, synthetic 24-month baseline history
 │   │   ├── events/           # Idempotent consumers for the four Table 2 events (REL-09)
 │   │   └── integration/      # Read-only Core HR & Talent REST clients for the Uses View (REL-08)
-│   └── ai_workflow/          # Module 4 boundary placeholder
+│   └── ai_workflow/          # MODULE 4: Copilot, workflows, decision support and engagement (owns data/ai_workflow.db)
 ├── docs/                     # API and Event contract specifications (MOD-02)
 ├── tests/                    # Functional & Table 1 Quality Attribute verification suite
 ├── run_local.py              # Single-command local prototype launcher
@@ -49,7 +49,22 @@ HRM_System/
    ```bash
    python run_local.py
    ```
+   In Windows PowerShell, you can use the project's virtual environment without activating it:
+   ```powershell
+   & .\.venv\Scripts\python.exe run_local.py
+   ```
    Open `http://127.0.0.1:8000` in your browser to access the **NexusHRM Login & Core HR Portal**, or `http://127.0.0.1:8000/docs` for OpenAPI documentation.
+
+### Module 4 Demo
+
+- Sign in as `emp.ayse` and open **4 AI & Workflow**. Ask “How many days of leave do I have?” or “Which insurance plans are available?” The Copilot reads live records with your access rights.
+- To enable OpenAI, set `OPENAI_API_KEY` in the server process environment and restart. Optionally set `HRM_COPILOT_MODEL` to override `gpt-6-luna`. Check the OpenAI option before submitting a question. The API receives the question for intent classification. Core HR data and login tokens stay inside NexusHRM.
+- For locally generated answers, install Ollama, run `ollama pull gemma3:1b`, and set `HRM_GEMMA_MODEL=gemma3:1b` before starting `run_local.py`. With the OpenAI checkbox unselected, Copilot uses Gemma for intent and phrasing on localhost. NexusHRM still authorizes all record lookups and labels the answer source. If the local model is unavailable, the built-in answers remain available.
+- Submit a leave request as an employee and approve it as HR. Check **Notifications** from either account. From an HR account, hire a candidate in Talent to create a departmental checklist and an onboarding notification.
+- Try **Employee development** with your own record, or **Workforce allocation** as HR. Recruitment recommendations use existing screening scores in Talent. Run screening there first when an application has no score. Talent matching uses Analytics role IDs.
+- Open an engagement survey as HR, answer as an employee, and close it as HR. Results appear after at least five distinct employees respond. Feedback text is classified in memory using an English sentiment lexicon, and results use aggregate ratings and sentiment counts. Recognition is visible to the sender and recipient.
+
+Use `python run_local.py` to demonstrate cross-module events. The multi-container Compose setup supports synchronous API calls, but its process-local event buses do not deliver events between containers.
 
 ### Demo Accounts (Seeded Automatically)
 | Username | Password | Role | MFA Required |
@@ -76,6 +91,7 @@ All functional and quality-attribute verification tests are located in `tests/`:
 - `tests/test_analytics_attrition.py`: 3.2.3 point-in-time features and labels, model benchmark and card, HR-only audited risk list, manager aggregate, small-team suppression, retraining, PER-01/06
 - `tests/test_analytics_skills.py`: 3.2.4 fit/readiness/gap rules on hand-made data, skill-gap overview and heatmap, internal role matching, profiles, live Talent assessments via sync, access and suppression, PER-01/06
 - `tests/test_analytics_scenarios.py`: 3.2.5 scenario engine on hand-made inputs, templates, decision-support warnings (Labour Law Art. 29, skills, recruiting capacity), pay equity via the attrition model, saved scenarios and comparison, HR-only access, PER-01
+- `tests/test_ai_workflow.py`: Module 4 Copilot, leave review and event notifications, document routing, recommendation access, surveys, sentiment and recognition.
 
 Run with:
 ```bash

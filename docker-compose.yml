@@ -58,6 +58,26 @@ services:
       - core-hr-service
       - talent-service
 
+  ai-workflow-service:
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - .:/app
+      - ai_workflow_data:/data
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      HRM_COPILOT_MODEL: ${HRM_COPILOT_MODEL:-gpt-6-luna}
+      HRM_DATA_DIR: /data
+      HRM_ENV: prototype
+      HRM_CORE_HR_URL: http://core-hr-service:8002
+      HRM_TALENT_URL: http://talent-service:8003
+      HRM_ANALYTICS_URL: http://analytics-service:8004
+    command: sh -c "pip install --no-cache-dir -r requirements.txt && uvicorn services.ai_workflow.app:create_ai_workflow_app --factory --host 0.0.0.0 --port 8005"
+    depends_on:
+      - core-hr-service
+      - talent-service
+      - analytics-service
+
   api-gateway:
     image: python:3.11-slim
     working_dir: /app
@@ -68,6 +88,7 @@ services:
       HRM_CORE_HR_URL: http://core-hr-service:8002
       HRM_TALENT_URL: http://talent-service:8003
       HRM_ANALYTICS_URL: http://analytics-service:8004
+      HRM_AI_WORKFLOW_URL: http://ai-workflow-service:8005
     command: sh -c "pip install --no-cache-dir -r requirements.txt && uvicorn services.gateway.app:create_gateway_app --factory --host 0.0.0.0 --port 8000"
     ports:
       - "8000:8000"
@@ -76,10 +97,12 @@ services:
       - core-hr-service
       - talent-service
       - analytics-service
+      - ai-workflow-service
 
 volumes:
   identity_data:
   core_hr_data:
   talent_data:
   analytics_data:
+  ai_workflow_data:
 

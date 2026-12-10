@@ -11,7 +11,7 @@ Subscribers persist processed `event_id` values in `processed_events` for **REL-
 | `CandidateHired` | Talent | Core HR, AI & Workflow | `first_name`, `last_name`, `email`, `department_id`, `position_id`, `hire_date`, `base_salary` |
 | `PerformanceEvaluationCompleted` | Talent | Analytics | `evaluation_id`, `employee_id`, `cycle_id`, `overall_rating`, `completed_at` |
 | `LeaveRequestSubmitted` | Core HR | AI & Workflow | `leave_request_id`, `employee_id`, `leave_type`, `start_date`, `end_date`, `days_requested` |
-| `LeaveRequestApproved` | AI & Workflow | Core HR | `leave_request_id`, `approved_by` |
+| `LeaveRequestApproved` | AI & Workflow | Core HR, AI & Workflow notification inbox | `leave_request_id`, `approved_by`, `employee_id` |
 | `PayrollProcessingCompleted` | Core HR | Analytics, Notification Adapter | `run_id`, `period`, `employee_count`, `total_gross`, `total_net`, `status` |
 
 
@@ -25,3 +25,9 @@ Subscribers persist processed `event_id` values in `processed_events` for **REL-
 - Each consumed `event_id` is stored in `analytics.db/processed_events` (`REL-09`), and every processed event clears the dashboard cache.
 - `EmployeeUpdated.employment_status` of `RESIGNED` counts as a voluntary separation; `TERMINATED`/`DISMISSED` as involuntary; `RETIRED`/`INACTIVE`/`OFFBOARDED` as other. `ANONYMIZED` does not change the employment span.
 - `PayrollProcessingCompleted` has no employer contribution field, so Analytics estimates it at the statutory 15.5% and flags the figure as an estimate until the next sync reads the exact `total_sgk_employer` from Core HR.
+
+## AI & Workflow notes (Module 4)
+
+- Hiring creates the departmental checklist in Talent. AI & Workflow creates a notification from the event envelope and reads checklist state directly from Talent.
+- Leave submissions go to Core HR. AI & Workflow routes human review to Core HR, which applies the approval and balance deduction. After a successful approval, AI & Workflow publishes the event and records an employee-visible notification.
+- Notification records store the event ID, type, resource reference, optional employee ID, and timestamp. The event ID is the primary key for replay protection.

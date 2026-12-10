@@ -257,6 +257,13 @@ select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
 .lever-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 10px; }
 .lever-head .btn { margin-left: auto; }
 .form-grid select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.85rem; width: 100%; background: #fff; }
+
+#ai-workflow-root .two-col { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+#ai-workflow-root .form-grid { align-items: end; }
+#ai-workflow-root .form-grid label { display: grid; gap: 4px; font-size: 0.85rem; }
+#ai-workflow-root textarea { width: 100%; min-height: 68px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; resize: vertical; }
+#ai-workflow-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+#ai-workflow-results .btn + .btn { margin-left: 6px; }
 .template-row { margin: 6px 0 16px; flex-wrap: wrap; }
 .warnings li { margin-bottom: 8px; line-height: 1.5; }
 #sc-name { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 0.85rem; min-width: 280px; }

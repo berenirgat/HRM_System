@@ -187,3 +187,18 @@ service plus about six weeks' notice: Law No. 1475 Art. 14 and Labour Law No. 48
 Revenue at risk = demand shortfall (FTE) × revenue per FTE-month. Pay equity re-scores the 3.2.3 attrition model with the raised pay.
 Warnings: collective dismissal thresholds of Labour Law No. 4857 Art. 29; reductions in departments with an expert shortage (3.2.4);
 hiring above twice the historical pace; capacity below or above demand; transition productivity after restructuring.
+
+## AI & Workflow (Module 4)
+
+All routes below are under `/api/ai-workflow` and require an access token.
+
+| Routes | Behavior |
+|---|---|
+| `GET /copilot/settings`, `POST /copilot` | Reports enabled model options. Accepts `question` and optional `use_openai`. Returns an answer, its source, and the mode used. A configured local Gemma model handles intent and phrasing when the caller leaves OpenAI unselected. Personal queries use the signed-in employee's Core HR records. |
+| `GET /workflows/leave`, `POST /workflows/leave`, `POST /workflows/leave/{id}/decision` | Lists the caller's authorized queue, submits leave to ESS, or routes an approval or rejection to Core HR. |
+| `GET /workflows/onboarding`, `POST /workflows/onboarding/tasks/{id}/complete`, `GET /workflows/notifications` | Presents Talent checklists, routes task completion, and lists scoped in-app event notifications. |
+| `POST /workflows/documents/classify`, `POST /workflows/documents` | Suggests a type from the document title and files a title, storage reference, and selected or inferred type in ESS. |
+| `POST /recommendations` | Accepts `kind` and optional `target_id`. Returns existing Talent or Analytics evidence with an explanation for human review. |
+| `GET /engagement/surveys`, `POST /engagement/surveys`, `POST /engagement/surveys/{id}/close` | Lists surveys and lets HR create and close them. |
+| `POST /engagement/surveys/{id}/responses`, `GET /engagement/surveys/{id}/results` | Accepts one rating and optional feedback per employee. HR can view aggregates for a closed survey that meets the response threshold. |
+| `GET /engagement/recognition`, `POST /engagement/recognition` | Lists the employee's sent and received notes. Submitting requires the recipient employee ID and a message. |
