@@ -68,7 +68,7 @@ def create_identity_app(
     audit = audit_logger or AuditLogger()
 
     app = FastAPI(
-        title="NexusHRM Identity & Access Management Service",
+        title="Cadence Identity & Access Management Service",
         version="1.0.0",
         description="Handles authentication (PBKDF2-SHA256), privileged TOTP MFA, and JWT RBAC issuance.",
     )

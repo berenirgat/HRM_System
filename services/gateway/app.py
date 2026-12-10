@@ -39,7 +39,7 @@ def create_gateway_app(
     )
 
     app = FastAPI(
-        title="NexusHRM API Gateway",
+        title="Cadence API Gateway",
         version="1.0.0",
         description="Single entry point enforcing rate limits (SEC-08), early token checks, and service routing.",
     )

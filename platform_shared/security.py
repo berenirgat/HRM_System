@@ -99,7 +99,7 @@ def verify_totp(secret: str, code: str, window: int = 1, step: int = 30) -> bool
     return False
 
 
-def get_totp_uri(secret: str, account_name: str, issuer: str = "NexusHRM") -> str:
+def get_totp_uri(secret: str, account_name: str, issuer: str = "Cadence") -> str:
     """Build an otpauth:// provisioning URI for authenticator apps."""
     return f"otpauth://totp/{issuer}:{account_name}?secret={secret}&issuer={issuer}&algorithm=SHA1&digits=6&period=30"
 

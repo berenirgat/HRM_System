@@ -14,7 +14,7 @@ POLICIES = {
     "leave": "Submit a leave request in Employee Self-Service. A manager or HR reviews it, and Core HR checks available days for paid leave.",
     "payroll": "Employee Self-Service shows your published payslips, including gross pay, deductions and net pay. Contact payroll about corrections.",
     "benefits": "Core HR lists the active benefit plans. Contact HR to confirm eligibility or request enrollment.",
-    "policy": "NexusHRM records onsite, remote, hybrid and flexible-hours work arrangements. Confirm working hours and exceptions with your manager. Use Employee Self-Service to manage your personnel document records.",
+    "policy": "Cadence records onsite, remote, hybrid and flexible-hours work arrangements. Confirm working hours and exceptions with your manager. Use Employee Self-Service to manage your personnel document records.",
 }
 
 

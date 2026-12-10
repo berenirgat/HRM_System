@@ -3,59 +3,107 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NexusHRM — Core HR &amp; Workforce Administration</title>
+  <title>Cadence — Workforce &amp; Talent Intelligence Platform</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='48' y2='48' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%230B1324'/%3E%3Cstop offset='1' stop-color='%23115E59'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='48' height='48' rx='13' fill='url(%23g)'/%3E%3Crect x='11' y='24' width='5' height='12' rx='2.5' fill='%2338BDF8'/%3E%3Crect x='21.5' y='17' width='5' height='19' rx='2.5' fill='%232DD4BF'/%3E%3Crect x='32' y='12' width='5' height='24' rx='2.5' fill='%2334D399'/%3E%3Ccircle cx='34.5' cy='9' r='2.5' fill='%23FDE68A'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <!-- LOGIN VIEW -->
   <div id="login-screen" class="login-wrapper">
-    <div class="login-card">
-      <div class="brand-lockup">
-        <svg class="brand-logo" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="NexusHRM Logo">
-          <rect width="48" height="48" rx="12" fill="#0F172A"/>
-          <path d="M13 34V14L24 25L35 14V34" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="24" cy="13" r="3.5" fill="#22C55E"/>
-        </svg>
-        <div>
-          <h1>NexusHRM</h1>
-          <p class="subtitle">Enterprise Human Resources Platform &bull; Module 1</p>
+    <div class="login-shell">
+      <div class="login-hero">
+        <div class="hero-top">
+          <div class="brand-lockup">
+            <svg class="brand-logo" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Cadence Logo">
+              <defs>
+                <linearGradient id="cadence-bg-hero" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0F172A"/>
+                  <stop offset="100%" stop-color="#115E59"/>
+                </linearGradient>
+                <linearGradient id="cadence-arc" x1="10" y1="32" x2="38" y2="12" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#38BDF8"/>
+                  <stop offset="55%" stop-color="#2DD4BF"/>
+                  <stop offset="100%" stop-color="#34D399"/>
+                </linearGradient>
+              </defs>
+              <rect width="48" height="48" rx="13" fill="url(#cadence-bg-hero)"/>
+              <rect x="1" y="1" width="46" height="46" rx="12" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+              <rect x="11" y="25" width="5.5" height="12" rx="2.75" fill="#38BDF8" fill-opacity="0.9"/>
+              <rect x="21.25" y="18" width="5.5" height="19" rx="2.75" fill="#2DD4BF"/>
+              <rect x="31.5" y="12" width="5.5" height="25" rx="2.75" fill="#34D399"/>
+              <path d="M13.5 21.5C18 19.5 20.5 14.5 24 14.5C27.5 14.5 30 11 34.25 9.2" stroke="url(#cadence-arc)" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="34.25" cy="9.2" r="2.6" fill="#A7F3D0"/>
+            </svg>
+            <div>
+              <span class="brand-name">Cadence</span>
+              <p class="hero-tagline">Workforce &amp; Talent Intelligence</p>
+            </div>
+          </div>
+
+          <h1 class="hero-headline">Every people process,<br/>moving in rhythm.</h1>
+          <p class="hero-copy">
+            Unified employee records, automated payroll cycles, talent growth, predictive workforce intelligence, and AI-guided workflows—built on isolated microservices.
+          </p>
+        </div>
+
+        <div class="hero-pillars">
+          <div class="pillar-pill"><span class="pillar-dot"></span>Core HR &amp; Payroll</div>
+          <div class="pillar-pill"><span class="pillar-dot"></span>Talent &amp; ATS</div>
+          <div class="pillar-pill"><span class="pillar-dot"></span>People Analytics</div>
+          <div class="pillar-pill"><span class="pillar-dot"></span>AI Copilot &amp; Flow</div>
         </div>
       </div>
 
-      <form id="login-form" class="form-stack">
-        <label>
-          <span>Username</span>
-          <input id="login-username" type="text" placeholder="e.g. hr.admin" required />
-        </label>
-        <label>
-          <span>Password</span>
-          <input id="login-password" type="password" placeholder="Enter password" required />
-        </label>
-        <button type="submit" class="btn btn-primary">Sign In</button>
-      </form>
+      <div class="login-card">
+        <div class="login-card-head">
+          <h2>Sign in to Cadence</h2>
+          <p class="muted">Authenticate via Identity Management (RBAC + Privileged MFA)</p>
+        </div>
 
-      <div id="mfa-box" class="mfa-panel hidden">
-        <h3>Multi-Factor Authentication (SEC-04)</h3>
-        <p class="muted">Privileged accounts require a 6-digit TOTP code before access is granted.</p>
-        <div id="mfa-hint" class="hint-banner hidden"></div>
-        <form id="mfa-form" class="form-stack">
+        <form id="login-form" class="form-stack">
           <label>
-            <span>6-Digit TOTP Code</span>
-            <input id="mfa-code" type="text" maxlength="6" placeholder="123456" required />
+            <span>Username</span>
+            <input id="login-username" type="text" placeholder="e.g. hr.admin" autocomplete="username" required />
           </label>
-          <button type="submit" class="btn btn-primary">Verify &amp; Continue</button>
+          <label>
+            <span>Password</span>
+            <input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+          </label>
+          <button type="submit" class="btn btn-primary btn-block">Sign In</button>
         </form>
-      </div>
 
-      <div id="login-error" class="alert alert-error hidden"></div>
+        <div id="mfa-box" class="mfa-panel hidden">
+          <div class="mfa-badge">SEC-04 &bull; Two-Step Verification</div>
+          <h3>Multi-Factor Authentication</h3>
+          <p class="muted">Privileged roles require a 6-digit TOTP authenticator code before issuing an access token.</p>
+          <div id="mfa-hint" class="hint-banner hidden"></div>
+          <form id="mfa-form" class="form-stack">
+            <label>
+              <span>6-Digit TOTP Code</span>
+              <input id="mfa-code" type="text" maxlength="6" placeholder="000000" required />
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Verify &amp; Continue</button>
+          </form>
+        </div>
 
-      <div class="demo-accounts">
-        <p class="demo-title">Prototype Role Accounts</p>
-        <div class="demo-grid">
-          <button type="button" class="btn-chip" data-user="hr.admin" data-pass="AdminPass123!">HR Admin (MFA)</button>
-          <button type="button" class="btn-chip" data-user="payroll.admin" data-pass="PayrollPass123!">Payroll Admin (MFA)</button>
-          <button type="button" class="btn-chip" data-user="manager.ali" data-pass="ManagerPass123!">Manager (Ali)</button>
-          <button type="button" class="btn-chip" data-user="emp.ayse" data-pass="EmployeePass123!">Employee (Ayse)</button>
+        <div id="login-error" class="alert alert-error hidden"></div>
+
+        <div class="demo-accounts">
+          <p class="demo-title">Prototype Role Accounts</p>
+          <div class="demo-grid">
+            <button type="button" class="btn-chip" data-user="hr.admin" data-pass="AdminPass123!">
+              <strong>HR Admin</strong><span>MFA Required</span>
+            </button>
+            <button type="button" class="btn-chip" data-user="payroll.admin" data-pass="PayrollPass123!">
+              <strong>Payroll Admin</strong><span>MFA Required</span>
+            </button>
+            <button type="button" class="btn-chip" data-user="manager.ali" data-pass="ManagerPass123!">
+              <strong>Manager (Ali)</strong><span>Team Lead</span>
+            </button>
+            <button type="button" class="btn-chip" data-user="emp.ayse" data-pass="EmployeePass123!">
+              <strong>Employee (Ayse)</strong><span>Self-Service</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -65,45 +113,96 @@
   <div id="app-shell" class="app-shell hidden">
     <aside class="sidebar">
       <div class="sidebar-brand">
-        <svg class="brand-logo-sm" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect width="48" height="48" rx="12" fill="#0F172A"/>
-          <path d="M13 34V14L24 25L35 14V34" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="24" cy="13" r="3.5" fill="#22C55E"/>
+        <svg class="brand-logo-sm" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Cadence Logo">
+          <defs>
+            <linearGradient id="cadence-bg-side" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0F172A"/>
+              <stop offset="100%" stop-color="#115E59"/>
+            </linearGradient>
+          </defs>
+          <rect width="48" height="48" rx="13" fill="url(#cadence-bg-side)"/>
+          <rect x="1" y="1" width="46" height="46" rx="12" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+          <rect x="11" y="25" width="5.5" height="12" rx="2.75" fill="#38BDF8"/>
+          <rect x="21.25" y="18" width="5.5" height="19" rx="2.75" fill="#2DD4BF"/>
+          <rect x="31.5" y="12" width="5.5" height="25" rx="2.75" fill="#34D399"/>
+          <circle cx="34.25" cy="8.5" r="2.5" fill="#A7F3D0"/>
         </svg>
         <div>
-          <strong>NexusHRM</strong>
-          <small>Core HR Module</small>
+          <strong class="sidebar-title">Cadence</strong>
+          <small>Workforce Platform</small>
         </div>
       </div>
 
       <nav class="nav-list">
-        <button class="nav-item active" data-tab="overview">Overview</button>
-        <button class="nav-item" data-tab="employees">1.2.1 Employees (HRIS)</button>
-        <button class="nav-item" data-tab="organization">1.2.2 Org &amp; Positions</button>
-        <button class="nav-item" data-tab="attendance">1.2.3 Time &amp; Leave</button>
-        <button class="nav-item" data-tab="payroll" id="nav-payroll">1.2.4 Payroll &amp; Benefits</button>
-        <button class="nav-item" data-tab="ess">1.2.5 Self-Service (ESS)</button>
-        <button class="nav-item" data-tab="talent">2 Talent &amp; Development</button>
-        <button class="nav-item" data-tab="analytics">3 People Analytics</button>
-        <button class="nav-item" data-tab="ai-workflow">4 AI &amp; Workflow</button>
-        <button class="nav-item" data-tab="ops" id="nav-ops">Security &amp; Event Bus</button>
+        <div class="nav-section">Workspace</div>
+        <button class="nav-item active" data-tab="overview">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Overview</span>
+        </button>
+
+        <div class="nav-section">Module 1 &middot; Core HR</div>
+        <button class="nav-item" data-tab="employees">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>1.2.1 Employees (HRIS)</span>
+        </button>
+        <button class="nav-item" data-tab="organization">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5M6 17v-3a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"/></svg>
+          <span>1.2.2 Org &amp; Positions</span>
+        </button>
+        <button class="nav-item" data-tab="attendance">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span>1.2.3 Time &amp; Leave</span>
+        </button>
+        <button class="nav-item" data-tab="payroll" id="nav-payroll">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+          <span>1.2.4 Payroll &amp; Benefits</span>
+        </button>
+        <button class="nav-item" data-tab="ess">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+          <span>1.2.5 Self-Service (ESS)</span>
+        </button>
+
+        <div class="nav-section">Modules 2 &ndash; 4</div>
+        <button class="nav-item" data-tab="talent">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>
+          <span>2 Talent &amp; Development</span>
+        </button>
+        <button class="nav-item" data-tab="analytics">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-6"/></svg>
+          <span>3 People Analytics</span>
+        </button>
+        <button class="nav-item" data-tab="ai-workflow">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M5 18l.8 2 .8-2 2-.8-2-.8-.8-2-.8 2-2 .8 2 .8z"/></svg>
+          <span>4 AI &amp; Workflow</span>
+        </button>
+
+        <div class="nav-section">Platform</div>
+        <button class="nav-item" data-tab="ops" id="nav-ops">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Security &amp; Event Bus</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
         <div class="user-badge">
-          <div id="current-user-name" class="user-name">User</div>
-          <div id="current-user-role" class="role-pill">ROLE</div>
+          <div class="user-avatar" id="current-user-avatar">U</div>
+          <div>
+            <div id="current-user-name" class="user-name">User</div>
+            <div id="current-user-role" class="role-pill">ROLE</div>
+          </div>
         </div>
-        <button id="logout-btn" class="btn btn-outline btn-sm">Sign Out</button>
+        <button id="logout-btn" class="btn btn-outline btn-sm btn-block">Sign Out</button>
       </div>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
-        <h2 id="page-title">Workforce Overview</h2>
+        <div>
+          <h2 id="page-title">Overview</h2>
+          <p class="topbar-sub">Cadence Platform &bull; Modular API-First Architecture</p>
+        </div>
         <div class="topbar-actions">
-          <span class="status-dot"></span>
-          <span class="muted">Gateway &rarr; Identity &amp; Core HR Active</span>
+          <span class="status-pill"><span class="status-dot"></span>Gateway &amp; Services Active</span>
         </div>
       </header>
 
@@ -116,7 +215,7 @@
           <div class="card">
             <h3>Quick Attendance Action</h3>
             <p class="muted">Record working hours or switch your flexible working arrangement.</p>
-            <div class="row-gap">
+            <div class="row-gap" style="margin-top:12px;">
               <select id="quick-work-mode">
                 <option value="HYBRID">Hybrid</option>
                 <option value="REMOTE">Remote</option>
@@ -128,12 +227,12 @@
             </div>
           </div>
           <div class="card">
-            <h3>Module 1 Architecture Summary</h3>
+            <h3>Platform Architecture Summary</h3>
             <ul class="clean-list">
               <li><strong>API Gateway:</strong> Sliding-window rate limiting (SEC-08) &amp; early JWT validation</li>
               <li><strong>Identity Service:</strong> PBKDF2-SHA256 + TOTP MFA for privileged roles (SEC-03/04)</li>
-              <li><strong>Core HR Service:</strong> Isolated DB (PRI-06), AES-256 PII fields (SEC-05/06), Async Payroll (PER-02/03)</li>
-              <li><strong>Event Bus &amp; Adapters:</strong> Table 2 events + Mock Bank, SGK &amp; Email adapters (MOD-04)</li>
+              <li><strong>Business Services:</strong> Core HR, Talent, Analytics &amp; AI/Workflow with isolated DBs (PRI-06)</li>
+              <li><strong>Event Bus &amp; Adapters:</strong> Table 2 pub-sub events + Mock Bank, SGK &amp; Email adapters (MOD-04)</li>
             </ul>
           </div>
         </div>
@@ -187,7 +286,7 @@
       <section id="tab-organization" class="tab-panel hidden">
         <div class="two-col">
           <div class="card">
-            <h3>Organizational Hierarchy (Cached - PER-06)</h3>
+            <h3>Organizational Hierarchy (Cached &middot; PER-06)</h3>
             <div id="org-tree-view"></div>
           </div>
           <div class="card">
@@ -247,7 +346,7 @@
       <section id="tab-payroll" class="tab-panel hidden">
         <div class="two-col">
           <div class="card">
-            <h3>Run Monthly Payroll (Async Job - PER-02/03)</h3>
+            <h3>Run Monthly Payroll (Async Job &middot; PER-02/03)</h3>
             <form class="row-gap" onsubmit="triggerPayrollRun(event)">
               <input id="payroll-period" value="2026-12" pattern="\d{4}-\d{2}" required />
               <button type="submit" class="btn btn-primary">Execute Payroll Batch</button>
@@ -291,8 +390,8 @@
           </div>
           <div class="card">
             <h3>My Leave Balances &amp; Payslips</h3>
-            <div id="ess-balances"></div>
-            <h4 style="margin-top:16px;">My Payslips</h4>
+            <div id="ess-balances" class="balance-chips"></div>
+            <h4 style="margin:18px 0 10px;">My Payslips</h4>
             <div class="table-wrap">
               <table>
                 <thead><tr><th>Period</th><th>Gross</th><th>Tax</th><th>SGK</th><th>Net</th></tr></thead>
@@ -302,7 +401,7 @@
           </div>
         </div>
         <div id="ess-team-card" class="card hidden">
-          <h3>My Direct Reports (Manager View — Sensitive Salary/ID Masked per PRI-02)</h3>
+          <h3>My Direct Reports (Manager View &mdash; Sensitive Salary/ID Masked per PRI-02)</h3>
           <pre id="ess-team-json" class="code-box"></pre>
         </div>
       </section>
@@ -317,10 +416,12 @@
         <div id="analytics-root"></div>
       </section>
 
-      <!-- TAB: OPS / SECURITY -->
+      <!-- TAB: MODULE 4 AI & WORKFLOW (rendered by ai-workflow.js) -->
       <section id="tab-ai-workflow" class="tab-panel hidden">
         <div id="ai-workflow-root"></div>
       </section>
+
+      <!-- TAB: OPS / SECURITY -->
       <section id="tab-ops" class="tab-panel hidden">
         <div class="two-col">
           <div class="card">
@@ -343,4 +444,3 @@
   <script src="/static/ai-workflow.js"></script>
 </body>
 </html>
-

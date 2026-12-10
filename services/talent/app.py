@@ -50,7 +50,7 @@ def create_talent_app(
 
     bus = event_bus or get_event_bus()
     app = FastAPI(
-        title="NexusHRM Talent Acquisition & Development Service (Module 2)",
+        title="Cadence Talent Acquisition & Development Service (Module 2)",
         version="1.0.0",
         description="Implements ATS, Onboarding/Offboarding, Performance & Goals, Learning & Development, and Career & Succession.",
     )

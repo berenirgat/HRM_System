@@ -13,7 +13,7 @@ DATA_DIR = Path(os.getenv("HRM_DATA_DIR", str(BASE_DIR / "data")))
 
 @dataclass(frozen=True)
 class Settings:
-    product_name: str = "NexusHRM"
+    product_name: str = "Cadence"
     environment: str = os.getenv("HRM_ENV", "prototype")
     jwt_secret: str = os.getenv("HRM_JWT_SECRET", "nexushrm-dev-jwt-secret-change-in-prod-32bytes")
     jwt_algorithm: str = "HS256"

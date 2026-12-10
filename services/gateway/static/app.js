@@ -84,6 +84,8 @@ function completeLogin(token, user) {
   document.getElementById("app-shell").classList.remove("hidden");
   document.getElementById("current-user-name").textContent = user.username;
   document.getElementById("current-user-role").textContent = user.role;
+  const avatarEl = document.getElementById("current-user-avatar");
+  if (avatarEl) avatarEl.textContent = (user.username || "U")[0].toUpperCase();
 
   const isPrivileged = ["HR_ADMIN", "PAYROLL_ADMIN", "SYSTEM_ADMIN"].includes(user.role);
   document.getElementById("nav-payroll").classList.toggle("hidden", !isPrivileged);
@@ -107,7 +109,7 @@ document.querySelectorAll(".nav-item").forEach((btn) => {
     const tab = btn.dataset.tab;
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
     document.getElementById(`tab-${tab}`).classList.remove("hidden");
-    document.getElementById("page-title").textContent = btn.textContent;
+    document.getElementById("page-title").textContent = btn.textContent.trim();
   });
 });
 

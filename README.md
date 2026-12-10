@@ -1,6 +1,6 @@
-# NexusHRM — Enterprise HRM System (CS411 Project #2)
+# Cadence — Enterprise Workforce & Talent Platform (CS411 Project #2)
 
-**NexusHRM** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). It includes Core HR, Talent Management, People Analytics, and AI & Workflow, with shared identity, event delivery, auditing, and external adapters.
+**Cadence** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). It includes Core HR, Talent Management, People Analytics, and AI & Workflow, with shared identity, event delivery, auditing, and external adapters.
 
 ## Repository Structure
 
@@ -53,7 +53,7 @@ HRM_System/
    ```powershell
    & .\.venv\Scripts\python.exe run_local.py
    ```
-   Open `http://127.0.0.1:8000` in your browser to access the **NexusHRM Login & Core HR Portal**, or `http://127.0.0.1:8000/docs` for OpenAPI documentation.
+   Open `http://127.0.0.1:8000` in your browser to access the **Cadence Portal**, or `http://127.0.0.1:8000/docs` for OpenAPI documentation.
 
 ### Module 4 Demo
 

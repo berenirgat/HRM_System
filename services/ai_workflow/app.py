@@ -94,7 +94,7 @@ def create_ai_workflow_app(
     gemma_model = os.getenv("HRM_GEMMA_MODEL", "").strip()
     sessions = create_session_factory(db_url or settings.ai_workflow_db_url)
     bus = event_bus or get_event_bus()
-    app = FastAPI(title="NexusHRM AI & Workflow", version="1.0.0")
+    app = FastAPI(title="Cadence AI & Workflow", version="1.0.0")
     upstreams = {
         "core_hr": (core_hr_app, settings.core_hr_service_url),
         "talent": (talent_app, settings.talent_service_url),
@@ -164,7 +164,7 @@ def create_ai_workflow_app(
             return {"topic": topic, "answer": "Ask about company policies, leave, payroll, or benefits.",
                     "source": None, "mode": mode}
         answer = POLICIES[topic]
-        source = "NexusHRM policy guide"
+        source = "Cadence policy guide"
         if topic == "benefits":
             plans = await upstream("core_hr", "/payroll/benefits", claims)
             answer += " Active plans: " + (", ".join(p["name"] for p in plans) or "none") + "."
