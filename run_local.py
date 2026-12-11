@@ -1,4 +1,4 @@
-"""Single-command local prototype launcher for NexusHRM."""
+"""Single-command local prototype launcher for Nexus HRM."""
 
 from __future__ import annotations
 

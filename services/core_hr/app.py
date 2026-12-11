@@ -51,7 +51,7 @@ def create_core_hr_app(
     bus.subscribe(EVENT_PAYROLL_COMPLETED, "notification-adapter", notif.handle_payroll_completed)
 
     app = FastAPI(
-        title="Cadence Core HR & Workforce Administration Service (Module 1)",
+        title="Nexus HRM Core HR & Workforce Administration Service (Module 1)",
         version="1.0.0",
         description="Implements HRIS, Organization & Positions, Time/Attendance/Leave, Payroll & Benefits, and ESS.",
     )

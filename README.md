@@ -1,6 +1,6 @@
-# Cadence — Enterprise Workforce & Talent Platform (CS411 Project #2)
+# Nexus HRM — Enterprise Workforce & Talent Platform (CS411 Project #2)
 
-**Cadence** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). It includes Core HR, Talent Management, People Analytics, and AI & Workflow, with shared identity, event delivery, auditing, and external adapters.
+**Nexus HRM** is a modular, API-first, event-driven Human Resources Management platform built in Python (FastAPI + SQLAlchemy + PyJWT). It includes Core HR, Talent Management, People Analytics, and AI & Workflow, with shared identity, event delivery, auditing, and external adapters.
 
 ## Repository Structure
 
@@ -53,13 +53,13 @@ HRM_System/
    ```powershell
    & .\.venv\Scripts\python.exe run_local.py
    ```
-   Open `http://127.0.0.1:8000` in your browser to access the **Cadence Portal**, or `http://127.0.0.1:8000/docs` for OpenAPI documentation.
+   Open `http://127.0.0.1:8000` in your browser to access the **Nexus HRM Portal**, or `http://127.0.0.1:8000/docs` for OpenAPI documentation.
 
 ### Module 4 Demo
 
 - Sign in as `emp.ayse` and open **4 AI & Workflow**. Ask “How many days of leave do I have?” or “Which insurance plans are available?” The Copilot reads live records with your access rights.
-- To enable OpenAI, set `OPENAI_API_KEY` in the server process environment and restart. Optionally set `HRM_COPILOT_MODEL` to override `gpt-6-luna`. Check the OpenAI option before submitting a question. The API receives the question for intent classification. Core HR data and login tokens stay inside NexusHRM.
-- For locally generated answers, install Ollama, run `ollama pull gemma3:1b`, and set `HRM_GEMMA_MODEL=gemma3:1b` before starting `run_local.py`. With the OpenAI checkbox unselected, Copilot uses Gemma for intent and phrasing on localhost. NexusHRM still authorizes all record lookups and labels the answer source. If the local model is unavailable, the built-in answers remain available.
+- To enable OpenAI, set `OPENAI_API_KEY` in the server process environment and restart. Optionally set `HRM_COPILOT_MODEL` to override `gpt-6-luna`. Check the OpenAI option before submitting a question. The API receives the question for intent classification. Core HR data and login tokens stay inside Nexus HRM.
+- For locally generated answers, install Ollama, run `ollama pull gemma3:1b`, and set `HRM_GEMMA_MODEL=gemma3:1b` before starting `run_local.py`. With the OpenAI checkbox unselected, Copilot uses Gemma for intent and phrasing on localhost. Nexus HRM still authorizes all record lookups and labels the answer source. If the local model is unavailable, the built-in answers remain available.
 - Submit a leave request as an employee and approve it as HR. Check **Notifications** from either account. From an HR account, hire a candidate in Talent to create a departmental checklist and an onboarding notification.
 - Try **Employee development** with your own record, or **Workforce allocation** as HR. Recruitment recommendations use existing screening scores in Talent. Run screening there first when an application has no score. Talent matching uses Analytics role IDs.
 - Open an engagement survey as HR, answer as an employee, and close it as HR. Results appear after at least five distinct employees respond. Feedback text is classified in memory using an English sentiment lexicon, and results use aggregate ratings and sentiment counts. Recognition is visible to the sender and recipient.

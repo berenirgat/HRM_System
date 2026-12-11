@@ -1,4 +1,4 @@
-# NexusHRM API Contracts (MOD-02)
+# Nexus HRM API Contracts (MOD-02)
 
 All endpoints are served behind the **API Gateway** (`/api/*`) and also expose OpenAPI/Swagger schemas directly on each service (`/docs`).
 

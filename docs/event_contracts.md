@@ -1,4 +1,4 @@
-# NexusHRM Event Contracts (MOD-02, Report Table 2)
+# Nexus HRM Event Contracts (MOD-02, Report Table 2)
 
 Every event is wrapped in an `EventEnvelope` (`event_id`, `event_type`, `producer`, `occurred_at`, `correlation_id`, `payload`).
 Payloads follow **PRI-07/08 Data Minimization** (no raw National ID, IBAN, or password hashes).

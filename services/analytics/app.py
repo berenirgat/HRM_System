@@ -70,7 +70,7 @@ def create_analytics_app(
     AnalyticsEventSubscribers(session_factory, on_change=invalidate_cache).register(bus)
 
     app = FastAPI(
-        title="Cadence People Analytics & Workforce Intelligence Service (Module 3)",
+        title="Nexus HRM People Analytics & Workforce Intelligence Service (Module 3)",
         version="1.0.0",
         description="HR analytics dashboard, workforce forecasting, attrition prediction, skills intelligence and scenario analysis built on a pseudonymous analytics store fed by Table 2 events and REST syncs.",
     )
